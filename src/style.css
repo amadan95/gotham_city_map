@@ -827,3 +827,60 @@ body.photo :is(header, aside, footer, article, section, #scale, #credit, #case, 
     font-size: 13px;
   }
 }
+
+@media (max-width: 659px) and (min-height: 690px) {
+  #card:not([hidden]) + aside {
+    bottom: auto;
+    top: 80px;
+  }
+}
+
+#city-guide {
+  color: #ffda94;
+}
+.city-guide summary {
+  padding: 10px 4px;
+  cursor: pointer;
+  color: #ffdaa1;
+}
+.city-guide summary small {
+  float: right;
+}
+.city-guide details[open] .row {
+  padding-left: 24px;
+  font-size: 15px;
+}
+@media (max-width: 490px) {
+  footer:has(#city-guide:not([hidden])) button { padding: 0 9px; font-size: 13px; }
+  footer:has(#city-guide:not([hidden])) #patrol { padding: 0; }
+}
+@media (max-width: 385px) {
+  footer:has(#city-guide:not([hidden])) #tour svg { display: none; }
+  footer:has(#city-guide:not([hidden])) #active { max-width: calc(100vw - 245px); }
+}
+
+#gcpd-scanner {
+  position: fixed;
+  top: max(92px, calc(env(safe-area-inset-top) + 82px));
+  left: 14px;
+  bottom: auto;
+  width: max-content;
+  transform: none;
+  z-index: 2;
+  padding: 12px;
+  max-width: calc(100vw - 74px);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 3px 14px #10182755;
+}
+#gcpd-scanner p {
+  margin: 5px 0 9px;
+}
+#gcpd-scanner button {
+  margin: 2px 4px 2px 0;
+  font-size: 13px;
+}
+#gcpd-scanner button:disabled {
+  opacity: .45;
+}

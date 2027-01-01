@@ -11,6 +11,7 @@ export class Finish {
     clip: { value: new T.Vector2() },
     blur: { value: 1 },
     unit: { value: 1 },
+    twilight: { value: 0 },
   }
   constructor() {
     const mat = new T.ShaderMaterial({
@@ -22,13 +23,14 @@ export class Finish {
  varying vec2 v;
  uniform sampler2D sceneMap,depthMap;
  uniform vec2 pixel,clip;
- uniform float blur,unit;
+ uniform float blur,unit,twilight;
  float depth(vec2 p){return clip.x*clip.y/(clip.y-texture2D(depthMap,p).r*(clip.y-clip.x));}
  void main(){
  vec4 src=texture2D(sceneMap,v);
  float d=depth(v);
  float blurPx=blur*src.a;
  vec3 c=src.rgb,light=vec3(0.);
+ vec3 halo=vec3(0.);
  float occ=0.;
  vec2 dir=vec2(.74,.67);
  for(int i=0;i<12;i++){
@@ -39,14 +41,25 @@ export class Finish {
  occ+=smoothstep(radius*.68,radius*1.4,diff)*(1.-smoothstep(12.,46.,diff));
  vec3 tap=texture2D(sceneMap,v+off*.55).rgb;
  light+=tap*smoothstep(.92,1.,tap.r)*smoothstep(.55,.79,tap.g)*(1.-smoothstep(.7,.95,tap.b));
+ if(twilight>.01){
+   vec3 lamp=texture2D(sceneMap,v+off*1.4).rgb;
+   halo+=lamp*smoothstep(.7,1.,lamp.r)*smoothstep(.12,.38,lamp.r-lamp.b);
+ }
  if(blurPx>.02)c+=texture2D(sceneMap,v+pixel*dir*blurPx*sqrt(k+.03)).rgb;
  dir=mat2(-.737,.676,-.676,-.737)*dir;
  }
  if(blurPx>.02)c/=13.;
- c*=1.-min(.36,occ*.046);
+ // Far sky polygons have quantized depth at pavement height.
+ c*=1.-min(.36,occ*.046)*(1.-smoothstep(750.,1300.,d));
  c+=light*.035;
  c=mix(vec3(dot(c,vec3(.25,.62,.13))),c,1.09);
  c*=1.045-.23*dot(v-.5,v-.5);
+ if(twilight>.01){
+   vec3 graded=(c-.29)*1.17+.29;
+   graded+=vec3(-.018,.018,.048)*(1.-smoothstep(.1,.6,c.r));
+   graded+=vec3(1.,.72,.38)*(light*.078+halo*.056);
+   c=mix(c,graded,twilight);
+ }
  gl_FragColor=vec4(c,1.);
  }`,
     })

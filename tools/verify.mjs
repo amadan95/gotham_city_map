@@ -1,3 +1,5 @@
+import {verifyGreaterGotham} from './gotham-browser.mjs'
+import {verifyIslands} from './island-browser.mjs'
 import { openBrowser } from './browser.mjs'
 import { createServer } from 'vite'
 import assert from 'node:assert/strict'
@@ -11,6 +13,7 @@ const root = server.resolvedUrls.local[0],
 await mkdir('shots', { recursive: true })
 try {
   for (let mobile of [false, true]) {
+    await verifyGreaterGotham(b,mobile)
     let p = await b.newPage({
       viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
       deviceScaleFactor: mobile ? 2 : 1,
@@ -50,6 +53,15 @@ try {
       await wait(100)
     }
     await load('')
+    assert.equal((await get()).id, 'greater-gotham')
+    await load('?view=three-islands&place=monarch')
+    assert.equal((await get()).selected, 'monarch')
+    await click('#search')
+    await p.fill('#search', 'Wayne Manor')
+    assert.match(await p.innerText('#panel'), /In Rebuilt Gotham/)
+    await load('?place=monarch')
+    assert.equal((await get()).id, 'modern')
+    await load('?view=modern')
     await screen('opening')
     assert.ok(!(await get()).hits.some((a) => a.id.startsWith('event:')))
     await click('#search')
@@ -119,8 +131,16 @@ try {
     assert.deepEqual([(await get()).sky, (await get()).air], [3, 3])
     console.log('Consolidated search, legacy URLs, tour clock, reload, interruption, keyboard, weather pass')
     if (!mobile) {
-      await load('')
-      const base = (await get()).geometries
+      await load('?view=three-islands')
+      // The opening crops out several outlying tiles. Warm the same frustum
+      // before both samples so the first upload of those meshes isn't a leak.
+      async function surveyedGeometry() {
+        await click('#fit')
+        await p.waitForFunction(() => !atlas.state().flying && !atlas.state().next)
+        await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+        return (await get()).geometries
+      }
+      const base = await surveyedGeometry()
       await p.evaluate(() =>
         [
           '1961',
@@ -138,10 +158,10 @@ try {
       await wait(3180)
       assert.equal((await get()).id, 'rotterdam')
       await click('#active')
-      await p.waitForFunction(() => window.atlas.state().id === 'modern')
-      await wait(160)
-      assert.ok((await get()).geometries <= base + 2)
-      console.log('Rapid changes, geometry count', base, (await get()).geometries)
+      await p.waitForFunction(() => window.atlas.state().id === 'three-islands')
+      const returned = await surveyedGeometry()
+      assert.ok(returned <= base + 2, 'Retained geometry ' + base + ' → ' + returned)
+      console.log('Rapid changes, geometry count', base, returned)
       await mkdir('/tmp/gotham-views', { recursive: true })
       for (let id of ids) {
         await load('?view=' + id)
@@ -159,9 +179,10 @@ try {
       assert.equal((await get()).t, old)
       await load('?view=before')
       assert.equal((await get()).id, 'before')
-      console.log('All 16 views loaded and reduced motion tested')
+      console.log('All 18 views loaded and reduced motion tested')
     }
     await p.close()
+    await verifyIslands(b,mobile)
   }
   assert.deepEqual(errors, [])
   console.log('All browser checks passed')

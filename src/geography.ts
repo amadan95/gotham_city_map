@@ -1,5 +1,6 @@
 import { compactPoint, originalPoint } from './rebuilt-grid.ts'
-import { clamp, dist, type Engine, type P } from './clay.ts'
+import { clamp, dist, ease, type Engine, type P } from './clay.ts'
+import { blocks, footprintCorners, island, threeIslandsLayout } from './three-islands-layout.ts'
 import { mainlandBounds } from './districts.ts'
 import type { World } from './world.ts'
 import type { Ink } from './ink.ts'
@@ -22,6 +23,13 @@ export function rulerFor(e: Engine, x: number, y: number, target: number) {
   return { metres, pixels: metres / pixel, label: formatDistance(metres) }
 }
 export function extent(world: World) {
+  if (world.id === 'three-islands') return world.coast.flat()
+  if (world.id === 'greater-gotham') {
+    // The west bank continues past the frame on three sides of the supplied sheet.
+    const points=world.coast.flat().filter(([x,y])=>x>=0 && x<=755 && y>=0 && y<=1058)
+    for (const site of world.sites) if (site.model) points.push([site.x,site.y])
+    return points
+  }
   // Exclude the far vertices that close the endless mainland under the sky.
   const points = world.coast.flat().filter(([x, y]) => x >= 0 && x <= 1000 && y >= 0 && y <= 1200)
   if (world.coast.length > 1 && world.coast[0].length) points.push(...mainlandBounds)
@@ -32,7 +40,72 @@ export function extent(world: World) {
     }
   return points
 }
+// Fit both the shores and the tops of the authored and infill buildings.
+
+export function islandCamera(w: number, h: number, plan: boolean, pitch = 0): [number, number, number] {
+  const coast = threeIslandsLayout.islands.flatMap((entry) => entry.coast)
+  const vertices: [number, number, number][] = coast.map(([x, y]) => [x, y, 0])
+  for (const [x, y] of threeIslandsLayout.suspensionBridge.piers)
+    vertices.push([x, y, threeIslandsLayout.suspensionBridge.height])
+  for (const building of [...threeIslandsLayout.buildings, ...blocks])
+    for (const [x, y] of footprintCorners(building))
+      vertices.push([x, y, building.height + island(building.island).elevation])
+  const x = (Math.min(...coast.map((p) => p[0])) + Math.max(...coast.map((p) => p[0]))) / 2
+  const y = (Math.min(...coast.map((p) => p[1])) + Math.max(...coast.map((p) => p[1]))) / 2 - 4
+  const marginX = w < 660 ? 20 : 74
+  const marginY = Math.min(80, h * 0.15)
+  const fits = (z: number) => {
+    const angle = plan
+      ? 0
+      : ((24 + 16 * ease((z - 13) / 2.2) - 15 * ease((z - 18) / 2.5) + pitch) * Math.PI) / 180
+    const fov = 2 * Math.tan(((plan ? 1.5 : 24) * Math.PI) / 360)
+    const span = 660 * 2 ** (13 - z)
+    return vertices.every(([u, v, height]) => {
+      const depth = span - ((v - y) * Math.sin(angle) + height * Math.cos(angle)) * fov
+      const sx = w / 2 + ((u - x) * h) / depth
+      const sy = h / 2 + (((v - y) * Math.cos(angle) - height * Math.sin(angle)) * h) / depth
+      return depth > 0 && sx >= marginX && sx <= w - marginX && sy >= marginY && sy <= h - marginY
+    })
+  }
+  let low = 10,
+    high = 17
+  for (let i = 0; i < 30; i++) {
+    const mid = (low + high) / 2
+    if (fits(mid)) low = mid
+    else high = mid
+  }
+  return [x, y, low]
+}
+// Look across Park Row from Old Gotham toward Central and Wayne Tower.
+// Coordinates and bearing share the north-up sheet on phones and desktops.
+export function regionalPose(w:number,h:number,flat=false): [number,number,number,number,number] {
+  const span=Math.max(1012*h/Math.max(280,h-60),739*h/Math.max(200,w-26))
+  return [345,flat?523:511,13+Math.log2(660/span),0,flat?0:-12]
+}
+export function harborPose(w: number, _h: number): [number, number, number, number, number] {
+  return w < 660 ? [488, 574, 15.55, 0.2, 36] : [474, 568, 16.32, -0.33, 36]
+}
+// On tall screens put the long axis of the archipelago along the screen.
+export function overheadPose(w: number, h: number): [number, number, number, number, number] {
+  const portrait = h > w * 1.25
+  const coast = threeIslandsLayout.islands.flatMap(region => region.coast)
+  const xs = coast.map(p => p[0]), ys = coast.map(p => p[1])
+  const left = Math.min(...xs), right = Math.max(...xs)
+  const north = Math.min(...ys), south = Math.max(...ys)
+  const width = portrait ? south - north : right - left
+  const height = portrait ? right - left : south - north
+  const gutter = Math.min(w * 0.14, 65)
+  const vertical = Math.min(h * 0.2, 110)
+  const span = Math.max(width * h / (w - 2 * gutter), height * h / (h - 2 * vertical)) * 1.025
+  return [(left + right) / 2, (north + south) / 2, 13 + Math.log2(660 / span), portrait ? Math.PI / 2 : 0, 0]
+}
+
 export function fitCamera(world: World, w: number, h: number, plan: boolean): [number, number, number] {
+  if (world.id === 'greater-gotham') {
+    const [x,y,z]=regionalPose(w,h,plan)
+    return [x,y,z]
+  }
+  if (world.id === 'three-islands') return islandCamera(w, h, plan)
   const outline = extent(world)
   const points = world.id === 'modern' ? outline.map((p) => compactPoint(...p)) : outline
   const xs = points.map((p) => p[0]),
@@ -157,7 +230,8 @@ export class Measure {
     this.hint.textContent =
       this.points.length === 1
         ? 'Choose the other end'
-        : formatDistance(metresBetween(this.points[0], this.points[1], e.compact)) + '  ·  Tap to measure again'
+        : formatDistance(metresBetween(this.points[0], this.points[1], e.compact)) +
+          '  ·  Tap to measure again'
   }
   trace(e: Engine) {
     if (!this.active || !this.points.length) return

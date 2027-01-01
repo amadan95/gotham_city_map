@@ -3,16 +3,16 @@ import * as T from 'three'
 
 export const heroCount = 4
 export const cast = [
-  { name: 'Batman', suit: '454955', trim: 'edb655', accent: '74efef', skin: 'dfa181' },
-  { name: 'Batgirl', suit: '222335', trim: 'ffc566', accent: 'bd8041', skin: 'efb095' },
-  { name: 'Robin', suit: 'ac2c38', trim: 'ffca52', accent: '556742', skin: 'e6a588' },
-  { name: 'Commissioner Gordon', suit: 'b78653', trim: 'efbd85', accent: 'ad3722', skin: 'cc896d' },
-  { name: 'The Joker', suit: '71377e', trim: '93e743', accent: 'c875ff', skin: 'f4ece6' },
-  { name: 'Harley Quinn', suit: 'a91832', trim: 'ff8090', accent: '24253e', skin: 'f2cbbb' },
-  { name: 'The Penguin', suit: '282733', trim: 'eec391', accent: '742e40', skin: 'd19378' },
-  { name: 'The Riddler', suit: '298448', trim: 'bef46c', accent: '8738aa', skin: 'edac8a' },
-  { name: 'Mr. Freeze', suit: '344560', trim: '64faff', accent: '90cfff', skin: '90cdeb' },
-  { name: 'Bane', suit: '933f36', trim: '89ff9b', accent: '53faff', skin: 'c67b59' },
+  { name: 'Batman', suit: '3d4551', trim: 'a98d5e', accent: '454f5b', skin: 'c48c70' },
+  { name: 'Batgirl', suit: '343442', trim: 'd0a15e', accent: 'a27547', skin: 'd8a182' },
+  { name: 'Robin', suit: '8b3438', trim: 'd7ad66', accent: '4f6251', skin: 'cb9477' },
+  { name: 'Commissioner Gordon', suit: 'a8835f', trim: 'd7ac80', accent: '773f39', skin: 'be886e' },
+  { name: 'The Joker', suit: '694568', trim: '949d4e', accent: 'a89a61', skin: 'e0d5c6' },
+  { name: 'Harley Quinn', suit: '843c46', trim: 'cb8885', accent: '2e2e39', skin: 'e0b6a4' },
+  { name: 'The Penguin', suit: '39343c', trim: 'c4ae8b', accent: '6d4652', skin: 'c28a70' },
+  { name: 'The Riddler', suit: '365c48', trim: '9baa62', accent: '7b577a', skin: 'c99477' },
+  { name: 'Mr. Freeze', suit: '415267', trim: '80c8d4', accent: '93aeb8', skin: '9db8c5' },
+  { name: 'Bane', suit: '644743', trim: '93ba87', accent: '6e8580', skin: 'b37b60' },
 ] as const
 export const midnight = '182037',
   leather = '342942',
@@ -98,22 +98,22 @@ export function actor(c: Clay, id: number, p: Pose, panels: Panels) {
     cop = id === 3,
     puzzle = id === 7,
     robin = id === 2
-  const black = '151724',
-    steel = '56596a',
-    gold = 'eab34c',
-    brown = '583427',
-    red = 'b9152c',
-    cyan = '5efaff'
-  const w = [0.86, 0.61, 0.65, 0.72, 0.61, 0.57, 0.92, 0.6, 0.94, 1.12][id],
+  const black = '20232d',
+    steel = '5c646e',
+    gold = 'b39254',
+    brown = '53403a',
+    red = '963a45',
+    cyan = '85d7de'
+  const w = [0.94, 0.65, 0.62, 0.74, 0.55, 0.59, 0.98, 0.57, 0.98, 1.18][id],
     leg = [2.88, 2.94, 2.65, 2.78, 3.22, 2.8, 1.92, 3.04, 2.8, 2.64][id]
   const waist = elevation + leg + bob - 0.34 * hit + 0.08 * Math.abs(run),
     shoulder = waist + (stout ? 1.45 : big ? 1.82 : 1.62),
     head = shoulder + (big ? 0.31 : ice ? 0.48 : 0.71)
   const depth = stout ? 0.67 : big ? 0.62 : ice ? 0.55 : girl ? 0.33 : 0.41
   const sway = 0.15 * sin(clock * 4) + 0.35 * run,
-    dark = '111423'
+    dark = '232a37'
   const oval = (x: number, y: number, z: number, a: number, b: number, d: number, col: string, m = 0) =>
-    c.put('g', x, y, z, a, b, d, col, 0, m)
+    c.put('o', x, y, z, a, b, d, col, 0, m)
   const line = (a: Vec, b: Vec, r: number, col: string, m = 0) => segment(c, a, b, r, col, m)
   function panel(col: string, ...pts: Vec[]) {
     const rgb = parseInt(col, 16),
@@ -162,7 +162,7 @@ export function actor(c: Clay, id: number, p: Pose, panels: Panels) {
   }
   const sides = [-1, 1],
     belt = big ? 0.66 : stout ? 0.86 : w * 0.8
-  const pants = big || clown ? suit : puzzle ? '1c4337' : cop ? '343343' : ice ? '8691aa' : '232333'
+  const pants = big || clown ? suit : puzzle ? '304841' : cop ? '423d42' : ice ? '687d90' : '292b32'
   const chest = big ? skin : harley ? black : suit
   oval(0, 0, waist - 0.13, belt * 2, depth * 1.83, 0.82, pants)
   section([0, 0, waist - 0.1], [0, 0, shoulder], belt, w, chest, depth / w)
@@ -191,7 +191,11 @@ export function actor(c: Clay, id: number, p: Pose, panels: Panels) {
     const [x, y, z] = foot
     const shoe = thigh * 1.78
     if (z < 0.4) c.ball(x, y + 0.12, 0.017, shoe * 1.45, 1.09, 0.029, '070c19', 5)
-    oval(x, y + 0.12, z - 0.047, shoe, 0.81, 0.35, robin ? black : boot)
+    c.box(x, y + .12, z - .041, shoe, .83, .33, robin ? black : boot)
+    if (!big) {
+      c.box(x, y + .45, z - .125, shoe * .91, .12, .135, boot)
+      c.rect(x, y + .438, z - .174, shoe * .92, .22, .053, '393536')
+    }
     if (!big) c.box(x, y + 0.13, z - 0.17, shoe, 0.76, 0.12, black)
     else for (let j = -2; j <= 2; j++) oval(x + j * 0.132, y + 0.44, z - 0.115, 0.15, 0.31, 0.21, skin)
     c.cyl(x, y, z + 0.12, shoe * 1.04, 0.2, big ? steel : boot)
@@ -256,7 +260,7 @@ export function actor(c: Clay, id: number, p: Pose, panels: Panels) {
         for (const h of [0.13, 0.29]) c.box(x, y + 0.12, z + h, shoe, 0.32, 0.075, steel)
       }
       if (ice || id === 0) {
-        c.cyl(...calf, thigh * 1.91, 0.055, cyan, 1)
+        c.cyl(...calf, thigh * 1.91, 0.055, ice ? cyan : steel, ice ? 1 : 0)
         if (ice) {
           line([calf[0] + s * 0.32, calf[1], calf[2]], [x + s * 0.31, y, z + 0.22], 0.055, cyan, 1)
           c.box(x, y + 0.25, z + 0.01, 0.76, 0.33, 0.18, steel)
@@ -364,24 +368,28 @@ export function actor(c: Clay, id: number, p: Pose, panels: Panels) {
       line([joint[0] + s * 0.31, 0.11, joint[2]], [elbow[0] + s * 0.27, 0.18, elbow[2]], 0.064, cyan, 1)
   }
   if (bat || robin) {
-    const edge = (i: number, top: boolean): Vec => [
-      (i * (top ? w : robin ? 1.66 : girl ? 1.14 : 1.83)) / 10 + (top ? 0 : sway),
-      top ? -0.18 : -0.54 - 0.41 * lift + 0.14 * cos(i * pi),
-      top
-        ? shoulder + 0.15
-        : elevation + (robin ? 1.15 : 0.44) + 0.34 * (i % 2 === 0 ? 0 : 1) + 0.14 * sin(i + clock * 3),
-    ]
-    for (let i = -10; i < 10; i++) {
-      const a = edge(i, true),
-        b = edge(i + 1, true),
-        d = edge(i, false),
-        e = edge(i + 1, false)
-      panel(robin ? 'b47c2a' : dark, a, b, e, d)
-      if (robin) {
-        line(d, e, 0.071, black)
-        if (i % 3 === 0) line(a, d, 0.048, black)
-      }
+    const lining = robin ? 'a58146' : id === 1 ? '514856' : '353d4b'
+    const cloth = robin ? '63513e' : dark
+    const cape = (i: number, t: number): Vec => {
+      const pleat = cos(i * pi / 2)
+      const fullness = robin ? 1.37 : girl ? 1.24 : 2.13
+      const hem = robin ? 1.64 : girl ? .83 : .39
+      return [
+        (i / 8) * (w * (1 - t) + t * fullness) + sway * t * t,
+        -.24 - t * (.46 + lift * .47 + .19 * pleat) - .24 * sin(t * pi),
+        shoulder + .11 + t * (elevation + hem - shoulder) +
+          t * t * (.24 * pleat + .16 * sin(i + clock * 3)),
+      ]
     }
+    for (let i = -8; i < 8; i++) {
+      for (const [top, bottom] of [[0, .41], [.41, .75], [.75, 1]]) {
+        panel(i % 4 === 0 || i % 4 === 3 ? lining : cloth,
+          cape(i, top), cape(i + 1, top), cape(i + 1, bottom), cape(i, bottom))
+      }
+      line(cape(i, 1), cape(i + 1, 1), .052, cloth)
+    }
+    for (const s of sides)
+      line([s * w * .89, -.1, shoulder + .18], [s * .24, depth + .11, shoulder - .13], .155, lining)
   }
   if (bat || robin || big || ice) {
     for (const s of sides) {
@@ -392,7 +400,7 @@ export function actor(c: Clay, id: number, p: Pose, panels: Panels) {
             w * 0.62, 0.31, 'b06d52', 'ca8a68')
       } else {
         const light = id === 0 ? '727985' : id === 1 ? '3f455a' : ice ? '516881' : 'c04f50'
-        armor(s * w * 0.43, depth * 1.14, shoulder - 0.285, w * 1.13, 0.68, chest, light)
+        armor(s * w * 0.43, depth * 1.11, shoulder - 0.285, w * 1.13, 0.68, chest, light)
         for (let j = 0; j < 3; j++)
           armor(s * w * 0.27, depth * (1.05 - j * 0.065), shoulder - 0.73 - j * 0.287,
             w * (0.63 - j * 0.07), 0.266, chest, light)
@@ -472,12 +480,12 @@ export function actor(c: Clay, id: number, p: Pose, panels: Panels) {
     }
   }
   if (cop || clown || stout || puzzle) {
-    const vest = cop ? pants : clown ? 'e4a42f' : stout ? accent : '383341',
+    const vest = cop ? pants : clown ? 'b18b49' : stout ? accent : '383341',
       front = depth + 0.045
     oval(0, depth * 0.78, waist + 0.76, w * 1.41, depth * 0.66, 1.96, vest)
     for (const s of sides) {
       if (!puzzle) {
-        const end = elevation + (cop ? 0.55 : stout ? 1.16 : 1.52)
+        const end = elevation + (cop ? 0.48 : stout ? 1.14 : 1.21)
         const outer: Vec = [s * (w + 0.23) + sway * 0.45, 0.02, end],
           inner: Vec = [s * w * 0.59 + sway * 0.4, 0.62, end + 0.15]
         panel(suit, [s * w, 0.02, shoulder], [0, -0.38, shoulder], [0, -0.46, end + 0.65], outer)
@@ -487,9 +495,18 @@ export function actor(c: Clay, id: number, p: Pose, panels: Panels) {
           const fold: Vec = [s * (w + 0.12), 0.48, waist]
           const hem: Vec = [outer[0], 0.44, end]
           panel(suit, seam, fold, hem, inner)
-          panel(suit, fold, outer, hem)
+          panel(cop ? '896c54' : '4c3a44', fold, outer, hem)
+          line(outer, inner, .062, cop ? '785e4b' : '4d3d44')
+          if (cop) {
+            line([s * .32, .59, waist + .17], [s * .63, .55, waist + .27], .077, brown)
+            line([s * .37, .56, waist - .38], [s * .64, .54, waist - .16], .071, 'c09973')
+          }
           line(seam, inner, 0.039, cop ? '8e5b39' : '413b43')
-        } else panel(suit, [s * w * 0.7, 0, waist], [0, -0.33, waist], outer)
+        } else {
+          const tail: Vec = [s * .43 + .28 * sway, -.35 - .18 * lift, end + .38]
+          panel(suit, [s * w * .7, 0, waist], [s * .1, -.37, waist], tail, outer)
+          line([s * .28, -.37, waist - .18], tail, .052, '95718e')
+        }
       }
       panel(
         suit,
@@ -498,7 +515,7 @@ export function actor(c: Clay, id: number, p: Pose, panels: Panels) {
         [s * w * 0.35, front, waist - 0.18],
         [s * w, 0.08, waist - 0.14],
       )
-      const lapel = cop ? 'd5a570' : stout ? '584a45' : clown ? '955197' : '46a14b'
+      const lapel = cop ? 'c19b73' : stout ? '6a5152' : clown ? '96718b' : '5d7760'
       panel(
         lapel,
         [s * 0.28, front + 0.11, shoulder + 0.22],
@@ -592,14 +609,14 @@ export function actor(c: Clay, id: number, p: Pose, panels: Panels) {
         [0, 0, z - 0.24],
         r * 0.77,
         r,
-        i === 0 || i === 4 ? white : i % 2 ? '282431' : '453949',
+        i === 0 || i === 4 ? 'c7a595' : i % 2 ? '382731' : '5d3d49',
         0.82,
         24,
       )
       for (let j = 0; j < 20; j++) {
         const a = (j * pi) / 10
         panel(
-          i === 0 || i === 4 ? 'eadbd7' : '393141',
+          i === 0 || i === 4 ? 'd3b9a9' : j < 10 ? red : '393542',
           [r * 0.76 * sin(a), r * 0.62 * cos(a), z],
           [r * 1.06 * sin(a - 0.09), r * 0.91 * cos(a - 0.09), z - 0.24],
           [r * 1.06 * sin(a + 0.09), r * 0.91 * cos(a + 0.09), z - 0.24],
@@ -678,7 +695,11 @@ export function actor(c: Clay, id: number, p: Pose, panels: Panels) {
     }
   }
   for (const s of sides) {
-    if (bat) c.put('k', s * 0.337, f, head + 0.6, 0.225, 0.31, 0.77, black)
+    if (bat) {
+      c.put('k', s * .337, f - .05, head + .53, .28, .34, id === 0 ? .64 : .94, black)
+      panel('424754', [s * .42, f + .2, head + .46], [s * .36, f + .25, head + .08],
+        [s * .25, face, head + .12], [s * .31, face - .13, head + .35])
+    }
     if (id === 1)
       for (let j = 0; j < 3; j++) {
         const a: Vec = [s * 0.29, -0.19, head + 0.22],
@@ -723,7 +744,7 @@ export function actor(c: Clay, id: number, p: Pose, panels: Panels) {
         ice ? 0.33 : 0.242,
         puzzle ? '14512b' : harley || clown ? '493640' : '090d17',
       )
-    if (ice) oval(x, face + 0.042, head, 0.216, 0.092, 0.213, 'ff303c', 1)
+    if (ice) oval(x, face + 0.042, head, 0.216, 0.092, 0.213, 'bf675d', 1)
     else {
       panel(
         white,
@@ -788,13 +809,20 @@ export function actor(c: Clay, id: number, p: Pose, panels: Panels) {
       armor(s * 0.53, f + 0.4, head - 0.35, 0.39, 0.41, '2a3b50', '57758c')
       line([s * 0.27, f - 0.32, head + 0.71], [s * 0.39, f + 0.21, head + 0.57], 0.067, cyan, 1)
     }
-    c.ball(0, f, head, 1.51, 1.58, 1.49, '5acfff', 5)
+    c.ball(0, f, head, 1.51, 1.58, 1.49, '79b5ca', 5)
   }
   if (big) {
     for (const side of sides) {
       line([side * 0.86, 0.49, shoulder + 0.25], [side * 0.53, 0.74, shoulder - 0.53], 0.153, brown)
       line([side * 0.78, 0.58, shoulder + 0.08], [side * 0.71, 0.64, shoulder - 0.08], 0.193, steel)
     }
+    for (const s of sides) {
+      line([s * .89, .32, shoulder + .23], [s * .5, .71, shoulder - .88], .24, brown)
+      c.box(s * .52, .73, shoulder - .83, .32, .22, .25, steel)
+      c.box(s * .51, f + .33, head - .18, .17, .25, .55, '3f444a')
+    }
+    c.box(0, f + .48, head - .16, .39, .24, .37, black)
+    for (let j = -1; j <= 1; j++) c.rect(.09 * j, f + .618, head - .16, .035, .062, .22, steel)
     c.cyl(0, -0.53, head - 0.1, 1.41, 1.63, steel)
     c.cyl(0, -0.53, head + 0.64, 1.43, 0.135, trim, 1)
     for (let i = 0; i < 24; i++)

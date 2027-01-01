@@ -16,7 +16,9 @@ import {
   monarch,
 } from './models.ts'
 import { sign } from './editions.ts'
+import { centralConcourse, monarchTheatre, wayneTower } from './midtown.ts'
 import type { Id } from './data.ts'
+import { cathedral, civicHall, clockTower } from './diorama.ts'
 function spire(c: Clay, x: number, y: number, z: number, h: number, w: number) {
   c.box(x, y, z + h * 0.34, w, w, h * 0.68, ivory)
   c.box(x, y, z + h * 0.68, w + 1, w + 1, 2, gold)
@@ -64,14 +66,16 @@ export function jib(c: Clay, t: number) {
 export function landmark(c: Clay, m: string, v: Id) {
   switch (m) {
     case 'wayne':
-      tower(c, v === 'beyond')
+      if (v === 'modern') wayneTower(c)
+      else tower(c, v === 'beyond')
       break
     case 'monarch':
-      monarch(c)
+      if (v === 'modern') monarchTheatre(c)
+      else monarch(c)
       break
     case 'gcpd':
       for (let i = 0; i < 3; i++) {
-        c.box(0, -i * 3, 5 + i * 10, 37 - i * 6, 27 - i * 4, 10, '738395')
+        c.box(0, -i * 3, 5 + i * 10, 37 - i * 6, 27 - i * 4, 10, v === 'modern' ? '9c8b77' : '738395', 0, v === 'modern' ? 15 : 0)
         c.box(0, -i * 3, 10 + i * 10, 38 - i * 6, 28 - i * 4, 1.12, ivory)
         for (let j = -3; j <= 3; j++)
           c.box(j * (5 - i), 13.5 - i * 5, 6 + i * 10, 2.7, 0.66, 4, j % 3 ? lamp : iron, 0, j % 3 ? 1 : 0)
@@ -116,6 +120,12 @@ export function landmark(c: Clay, m: string, v: Id) {
         c.box(9 * s, 16, 3.13, 0.72, 0.72, 6.35, iron)
         c.ball(9 * s, 16, 6.44, 1.36, 1.36, 1.46, lamp, 1)
       }
+      if (v === 'modern') {
+        for (const side of [-1, 1])
+          for (const x of [6, 11.6, 16.1])
+            c.box(side * x, 13.78, 4.92, 1.02, 1.53, 9.75, 'c0ae94')
+        c.box(0, 0, 10.53, 38.6, 28.4, .49, '9e8a72')
+      }
       break
     case 'clinic':
       building(c, 17, 18, 16, 9, 4, 'b28369')
@@ -134,6 +144,10 @@ export function landmark(c: Clay, m: string, v: Id) {
       break
     case 'court':
     case 'hall':
+      if (v === 'modern' && m === 'hall') {
+        civicHall(c)
+        break
+      }
       c.box(0, 0, 9, 37, 25, 18, ivory)
       for (let j = 0; j < 6; j++) c.box(0, 18 - j, 0.45 + j * 0.66, 33 - j, 3, 1, 'd2c1ab')
       for (let i = -3; i <= 3; i++) {
@@ -151,11 +165,19 @@ export function landmark(c: Clay, m: string, v: Id) {
       }
       break
     case 'church':
+      if (v === 'modern') {
+        cathedral(c)
+        break
+      }
       building(c, 25, 41, 23, 122, 6, ivory)
       for (let i of [-1, 1]) spire(c, i * 10, 17, 0, 55, 9)
       c.ball(0, 21, 18, 8, 1, 8, 'bb755c')
       break
     case 'clock':
+      if (v === 'modern') {
+        clockTower(c)
+        break
+      }
       spire(c, 0, 0, 0, 45, 14)
       clock(c, 0, 7, 24)
       break
@@ -174,6 +196,10 @@ export function landmark(c: Clay, m: string, v: Id) {
       for (let s of [-1, 1]) c.rod([s * 16, 0], [0, 0], 3, 2, ivory, 30)
       break
     case 'station':
+      if (v === 'modern') {
+        centralConcourse(c)
+        break
+      }
       if (v !== 'knight') {
         c.box(0, 0, 7, 37, 25, 14, '84564f')
         for (let i = -3; i <= 3; i++) c.box(i * 5, 12.6, 8, 2.7, 0.53, 8, lamp, 0, 1)
@@ -540,7 +566,18 @@ export function batcave(c: Clay, x: number, y: number) {
     const [u, v] = stream[j]
     c.ball(u, v, 0.535, 1.25, 0.19, 0.055, j % 3 ? '38879d' : '81cacc', 8)
   }
-  c.box(0, -2, 1.02, 13, 9, 1.27, rock)
+  // Open trusses hold up the console deck over the lower vehicle bay.
+  for (const side of [-1, 1]) {
+    const x = side * 5.94
+    c.box(x, -2, 1.55, .37, 8.97, .52, trim)
+    for (const y of [-5.88, -.24, 2.18]) {
+      c.box(x, y, .82, .37, .39, 1.64, trim)
+      c.box(x, y, .13, .73, .68, .26, '514d49')
+    }
+    c.rod([x, -5.88], [x, -.24], .19, .2, trim, 1.5)
+    c.rod([x, -.24], [x, 2.18], .19, .2, trim, 1.5)
+  }
+  c.box(0, -2, 1.58, 13, 9, .46, rock)
   c.box(0, -2, 1.68, 13.35, 9.36, 0.28, trim)
   c.box(0, -2, 1.84, 12.8, 8.85, 0.1, '18293e')
   for (let i = 0; i < 5; i++) c.box(0, 2.77 + 0.46 * i, 1.01 - 0.15 * i, 4.2, 0.5, 1.69 - 0.3 * i, trim)
@@ -573,9 +610,36 @@ export function batcave(c: Clay, x: number, y: number) {
   c.at(x, y)
   c.box(0, -1.34, 2.67, 7.5, 1.04, 0.38, trim)
   for (let i = -4; i <= 4; i++) c.box(0.76 * i, -1.28, 2.9, 0.58, 0.64, 0.09, i % 3 ? cold : lamp, 0, 1)
+  for (const side of [-1, 1]) {
+    c.rod([side * 6.18, -6.35], [side * 6.18, 2.56], 2.65, .092, trim)
+    c.rod([side * 6.18, 2.56], [side * 2.05, 2.56], 2.65, .092, trim)
+    for (const y of [-5.75, -3.26, -.79, 1.64, 2.53])
+      c.rod([side * 6.18, y], [side * 6.18, y], 1.9, .095, trim, 2.65)
+    for (let j = 0; j < 5; j++) {
+      const yy = 2.71 + j * .47, h = 2.61 - j * .3
+      c.rod([side * 2.12, yy], [side * 2.12, yy + .46], h, .087, trim, h - .31)
+      c.rod([side * 2.12, yy], [side * 2.12, yy], h - .74, .082, trim, h)
+    }
+    c.box(side * 5.67, 6.04, 4.38, .54, .36, .36, 'e5ab68', 0, 1)
+  }
   c.cyl(0, 0.39, 2.24, 0.35, 0.79, iron)
   c.box(0, 0.4, 2.76, 1.6, 1.41, 0.43, '243c55')
   c.box(0, 0.96, 3.49, 1.66, 0.52, 1.87, slate)
+  c.at(x - 8.85, y + 5.8, -.2)
+  c.cyl(0, 0, .44, 8.55, .21, '656363')
+  c.cyl(0, 0, .56, 7.91, .11, '343d48')
+  c.box(0, 0, 1.02, 6.2, 2.22, .62, '26313e')
+  c.box(-.31, 0, 1.36, 2.1, 1.5, .58, '485b65')
+  c.box(1.75, 0, 1.23, 2.29, 1.58, .51, '323d47')
+  for (const side of [-1, 1]) {
+    for (const u of [-1.91, 1.92]) {
+      c.rod([u, side * .91], [u, side * 1.25], .96, .84, '27272c')
+      c.rod([u, side * 1.25], [u, side * 1.28], .96, .48, '59616a')
+    }
+    c.box(2.91, side * .64, 1.17, .17, .34, .206, 'ecd3af', 0, 1)
+    c.box(-2.99, side * .73, 1.71, 1.23, .22, .77, '293744')
+  }
+  c.at(x, y)
   // A freestanding copper coin with a raised rim and a recessed numeral.
   c.rod([-10, -3.6], [-10, -3.04], 4, 6.91, bronze)
   c.rod([-10, -3.02], [-10, -2.96], 4, 6.23, 'a55232')

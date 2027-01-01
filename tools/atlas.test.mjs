@@ -16,8 +16,8 @@ import {
 import { places } from '../src/places.ts'
 import { sculpt } from '../src/scale.ts'
 import { trip } from '../src/transit.ts'
-test('sixteen unique interpretations with dates and separate chronologies', () => {
-  assert.equal(new Set(ids).size, 16)
+test('eighteen unique interpretations with dates and separate chronologies', () => {
+  assert.equal(new Set(ids).size, 18)
   assert.equal(metadata.find((v) => v.id === '1961').storyDate, '1961')
   assert.equal(metadata.find((v) => v.id === 'year-one').released, 1987)
   for (let v of metadata) {
@@ -36,7 +36,9 @@ for (let id of ids)
       assert.ok(p.note.length >= 36 && p.name && p.area && p.source, p.id)
       assert.ok(p.x > 0 && p.x <= 1000 && p.y >= 0 && p.y <= 1200)
     }
-    if (rail(id))
+    if (id === 'greater-gotham') {
+      for (const k of ['copper','jade','harbor-rail','ferry']) assert.ok(keys.has(k))
+    } else if (rail(id) && id !== 'three-islands')
       for (let [k, stops] of Object.entries(railStops)) {
         assert.ok(keys.has(k))
         for (let s of stops) assert.ok(keys.has(s), s)

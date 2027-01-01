@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict'
+import {resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import {addresses} from '../src/gotham-sites.ts'
+import {footprintCorners} from '../src/three-islands-layout.ts'
+
+export async function verifyGreaterGotham(browser,mobile) {
+  const width=mobile?390:1440, height=mobile?844:900
+  const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,
+    reducedMotion:'reduce',offline:true})
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('console',m=>{ if(m.type()==='error')errors.push(m.text()) })
+  const state=()=>page.evaluate(()=>atlas.state())
+  const click=selector=>mobile?page.tap(selector):page.click(selector)
+  const wait=fn=>page.waitForFunction(fn,undefined,{timeout:10000})
+  const ready=()=>wait(()=>window.atlas&&!atlas.state().next&&!atlas.state().flying)
+  const search=async q=>{
+    await click('#search')
+    await page.fill('#search',q)
+    await page.keyboard.press('Enter')
+    await ready()
+  }
+  const url=pathToFileURL(resolve('Gotham City in Clay.html')).href
+  try {
+    await page.goto(url)
+    await ready()
+    const initial=await state()
+    assert.equal(initial.id,'greater-gotham')
+    assert.ok(initial.buildings>1300 && initial.population.cars>300 && initial.population.people>800)
+    assert.ok(initial.camera[3]===0)
+    assert.ok(initial.hits.some(h=>h.id==='wayne'))
+    await click('#plan')
+    await wait(()=>atlas.state().plan===1)
+    const flat=await state()
+    assert.equal(flat.t,initial.t)
+    const points=addresses.flatMap(a=>footprintCorners(a))
+    for(const [x,y] of await page.evaluate(points=>points.map(p=>atlas.project(...p)),points))
+      assert.ok(x>0&&x<width&&y>0&&y<height,[width,x,y].join(' '))
+    await click('#city-guide')
+    assert.equal(await page.locator('#panel details button').count(),addresses.length)
+    await click('[data-do="scene:0"]')
+    await wait(()=>atlas.state().plan===0)
+    const harbor=await state()
+    assert.ok(harbor.camera[2]>14.5&&harbor.camera[4]>=30)
+    assert.equal(harbor.constructionZoom,harbor.camera[2])
+    await click('#fit')
+    await ready()
+    assert.deepEqual((await state()).camera,initial.camera)
+    await search('Lady Gotham')
+    assert.equal((await state()).selected,'lady-gotham')
+    await click('[data-do="entrance:lady-gotham"]')
+    await page.reload()
+    await ready()
+    assert.equal((await state()).camera[4],64)
+    assert.equal((await state()).selected,'lady-gotham')
+    await click('[data-do="place:greater-gotham:lady-gotham"]')
+    await ready()
+    assert.ok((await state()).camera[4]<46)
+    await click('#close')
+    await search('S.T.A.R. Labs')
+    assert.equal((await state()).selected,'star-labs')
+    await click('#close')
+    await search('Harbor Line')
+    await wait(()=>atlas.state().follow==='harbor-rail')
+    await page.evaluate(()=>{atlas.options.pause=false})
+    await wait(()=>atlas.state().t>.3)
+    await page.evaluate(()=>{atlas.options.pause=true})
+    const paused=await state()
+    await page.waitForTimeout(135)
+    assert.equal((await state()).t,paused.t)
+    assert.ok(paused.moving.some(p=>p.id==='jade')&&paused.moving.some(p=>p.id==='ferry'))
+    await click('[data-do="release"]')
+    await click('#weather')
+    await click('[data-do="sky:0"]')
+    await wait(()=>atlas.state().sky===0)
+    await page.keyboard.press('Escape')
+    await click('#fit')
+    await page.evaluate(()=>{atlas.options.motion=true})
+    await click('#plus')
+    await wait(()=>atlas.state().flying)
+    await ready()
+    await wait(()=>Math.abs(atlas.state().camera[2]-atlas.state().constructionZoom)<.002)
+    assert.ok((await state()).constructionZoom>initial.camera[2]+.6)
+    assert.deepEqual(errors,[])
+    console.log('Greater Gotham offline, fit, labels, directory, street link, light, transit and zoom passed',width)
+  }finally{await page.close()}
+}

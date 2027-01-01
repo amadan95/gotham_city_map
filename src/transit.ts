@@ -343,3 +343,6 @@ export function responsePosition(id: string, f: number, back: boolean, police = 
     flying,
   }
 }
+
+export const islandRun = (rail: Route, t: number) =>
+  trip(t, [{ from: 0, to: rail.length, duration: 29, wait: 3 }])

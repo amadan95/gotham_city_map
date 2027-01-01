@@ -48,11 +48,14 @@ const signs: Record<string, number[]> = {
   Y: [17, 17, 10, 4, 4, 4, 4],
   Z: [31, 1, 2, 4, 8, 16, 31],
 }
-export function sign(c: Clay, word: string, x: number, y: number, h: number, u: number, tint: string) {
+export function sign(
+  c: Clay, word: string, x: number, y: number, h: number, u: number, tint: string,
+  finish = { board: basalt, trim: pewter, litBoard: false, litText: true },
+) {
   const b = u * 0.665,
     width = word.length * 6 * b + 1
-  c.box(x, y, h, width, 1, 6.3 * u, basalt)
-  for (let a of [-1, 1]) c.box(x, y + 0.57, h + a * 2.9 * u, width, 0.22, 0.2 * u, pewter)
+  c.box(x, y, h, width, 1, 6.3 * u, finish.board, 0, +finish.litBoard)
+  for (let a of [-1, 1]) c.box(x, y + 0.57, h + a * 2.9 * u, width, 0.22, 0.2 * u, finish.trim)
   for (let [j, ch] of [...word].entries())
     for (let row = 0; row < 7; row++) {
       const bits = signs[ch][row]
@@ -69,7 +72,7 @@ export function sign(c: Clay, word: string, x: number, y: number, h: number, u: 
             b * 1.01,
             tint,
             0,
-            1,
+            +finish.litText,
           )
           col = i
         }
@@ -545,7 +548,7 @@ function civic(c: Clay, id: string) {
   }
   steps(c, bank ? 23 : 30, 34)
 }
-function stadium(c: Clay, intact = false) {
+function stadium(c: Clay, intact = false, diorama = false) {
   c.box(0, 0, 1, 66, 34, 2, '577759', 0, 6)
   for (let i = -5; i <= 5; i++) c.rect(i * 5, 0, 2.2, 0.45, 25, 0.22, ivory)
   for (let j = 0; j < 32; j++) {
@@ -563,7 +566,7 @@ function stadium(c: Clay, intact = false) {
         3,
         Math.hypot((34 + i * 2.27) * sin(a), (19 + i * 2.28) * cos(a)) * 0.218,
         h,
-        i === 3 || j % 6 === 0 ? iron : i % 2 ? 'e3a12b' : 'ffc633',
+        i === 3 || j % 6 === 0 ? iron : diorama ? (i % 2 ? '836455' : '967664') : i % 2 ? 'e3a12b' : 'ffc633',
         theta,
       )
     }
@@ -576,6 +579,11 @@ function stadium(c: Clay, intact = false) {
       c.rod(point, next, 7, 1.29, steel)
       c.rod(point, next, 7, 1, steel, 18)
       if (j % 2 === 0) c.rod(point, next, 16, 0.84, amber, 16, 1)
+      if (diorama) {
+        c.rod(point, next, 3.2, 2.41, '9d8c7c')
+        c.rod(point, next, 14.7, 1.33, 'b2a38d')
+        c.box(48.6 * cos(a), 33.65 * sin(a), 10.2, 2.59, 2.18, 19.8, 'a18e7b', a)
+      }
     }
     if (j % 3 === 0) {
       c.cyl(48 * cos(a), 33 * sin(a), 24, 1, 12, steel)
@@ -781,7 +789,7 @@ function modernLandmark(c: Clay, id: string) {
       conservatory(c)
       break
     case 'stadium':
-      stadium(c, true)
+      stadium(c, true, true)
       break
     case 'marina':
       riverTowers(c, x, y, 0.2)

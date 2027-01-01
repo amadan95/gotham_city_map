@@ -1,5 +1,8 @@
+import { type DeckPoint, walkDistance } from './three-islands-layout.ts'
 import { clamp, dist, mix, type P } from './clay.ts'
 import type { World } from './world.ts'
+import { coasts, districtNames, lands } from './gotham-map.ts'
+import { inside } from './data.ts'
 import { districtAt } from './districts.ts'
 import { formatDistance, metresBetween } from './geography.ts'
 import { metresPerUnit } from './scale.ts'
@@ -35,6 +38,12 @@ export function flight(from: number[], to: number[], aspect: number, duration: n
   }
 }
 
+function streetArea(world:World,x:number,y:number) {
+  if(world.id!=='greater-gotham')return districtAt(world.id,x,y,world.coast)
+  const land=lands.find(k=>inside([x,y],coasts[k]))
+  return land==='bristol'&&y>=490&&y<790?'Burnside':land?districtNames[land]:'Gotham Harbor'
+}
+
 export function streetHits(world: World, query: string, from: P) {
   const results = new Map<string, { index: number; area: string; name: string; score: number }>()
   for (const [index, street] of world.streets.names.entries()) {
@@ -44,7 +53,7 @@ export function streetHits(world: World, query: string, from: P) {
     const x = (a[0] + b[0]) / 2,
       y = (a[1] + b[1]) / 2
     const area =
-      districtAt(world.id, x, y, world.coast) ??
+      streetArea(world,x,y) ??
       (world.id === 'knight' && x > 804 ? 'Industrial shore' : 'Gotham City')
     // A boulevard can continue through several districts. Return the
     // most convenient stretch in each, favouring longer uninterrupted runs.
@@ -65,7 +74,7 @@ export function describeStreet(world: World, index: number) {
   const compact = world.id === 'modern'
   const mid: P = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
   const area =
-    districtAt(world.id, ...mid, world.coast) ??
+    streetArea(world,...mid) ??
     (world.id === 'knight' && mid[0] > 804 ? 'Industrial shore' : 'Gotham City')
   const nearest = world.sites
     .filter((s) => s.kind === 'site' && s.model)
@@ -89,4 +98,25 @@ export function describeStreet(world: World, index: number) {
     heading +
     ' of its midpoint.'
   return { name, area, note, mid }
+}
+
+export function walkingCamera(points: DeckPoint[], reverse: boolean, mobile: boolean) {
+  const path = reverse ? [...points].reverse() : points
+  const lengths = path.map((_, i) => walkDistance(path.slice(0, i + 1)))
+  const offset = mobile ? (reverse ? -3 : 3) : 0
+  return (progress: number) => {
+    const distance = clamp(progress) * lengths.at(-1)!
+    const end = Math.max(1, lengths.findIndex((length) => length >= distance))
+    const segment = lengths[end] - lengths[end - 1]
+    const fraction = (distance - lengths[end - 1]) / segment
+    const [x, y] = path[end - 1]
+    const [nextX, nextY] = path[end]
+    return [
+      mix(x, nextX, fraction),
+      mix(y, nextY, fraction) + offset,
+      mobile ? 18 : 18.65,
+      reverse ? Math.PI : 0,
+      16,
+    ]
+  }
 }

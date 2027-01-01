@@ -36,11 +36,17 @@ export function init() {
  <header><label>${icon('search')}<input type="search" autocomplete="off" id="search" placeholder="Search Gotham City" aria-label="Search places, sources, routes and events"></label>
  ${btn('clock', 'City history and adaptations')}${btn('weather', 'Atmosphere')}${btn('settings', 'Map settings')}${btn('camera', 'Photo mode')}<nav id="sources"  aria-label="Filter landmarks by source" hidden></nav></header>
  <button id="alert" data-do="log" aria-live="polite" hidden></button>
+ <section id="gcpd-scanner" aria-label="GCPD scanner" hidden>
+   <strong>GCPD scanner</strong><p id="scanner-status" role="status">No active calls</p>
+   <button data-do="scanner-locate" id="scanner-locate" disabled>Go to scene</button>
+   <button data-do="scanner-return" id="scanner-return" hidden>Return to map view</button>
+   <button data-do="scanner-off" aria-label="Turn off GCPD scanner">Close</button>
+ </section>
  <button id="fall" aria-label="Reveal Batcave at waterfall" hidden>⌄</button><button id="shut" hidden>Close Batcave</button>
  <div id="guide"><span id="brand">Gotham City in Clay</span></div><div id="studio" hidden></div>
  <section id="panel" hidden></section><article id="card" hidden aria-live="polite"></article>
  <aside>${btn('compass', 'Reset north')}${btn('plan', 'Toggle straight-down map')}${btn('fit', 'Fit city')}${btn('plus', 'Zoom in')}${btn('minus', 'Zoom out')}</aside>
- <footer><button id="tour">${icon('play')} Play tour</button><button id="active"></button><button id="patrol" title="Watch street patrol" aria-label="Watch street patrol">${icon('bolt')}<span>Street patrol</span></button></footer>
+ <footer><button id="tour">${icon('play')} Play tour</button><button id="active"></button><button id="city-guide" aria-label="City guide" hidden>City guide</button><button id="patrol" title="Watch street patrol" aria-label="Watch street patrol">${icon('bolt')}<span>Street patrol</span></button></footer>
  <div id="case" hidden><small id="case-area"></small><strong id="case-title"></strong></div>
  <button id="scale" title="Measure distance between two map points" aria-label="Measure distance between two points" aria-pressed="false"><span id="distance"></span><span id="distance-ticks"></span></button>
  <button id="measure" title="Exit measuring" hidden></button>
@@ -51,6 +57,6 @@ export function init() {
 export const closeBtn = () => btn('close', 'Close')
 export const action = (a: string, name: string, cls = '') =>
   `<button data-do="${a}" class="${cls}">${name}</button>`
-export const about = `<h2>Gotham City in Clay</h2><p>An unofficial atlas of Gotham. Rebuilt Gotham brings comics, films, television, animation and the Arkham games together on one map.</p><p>Tap a landmark for its sources, or tap a block to explore its district’s architectural influences. Lore describes the stories. Model explains the sculpted details and imagined locations. Atlas Original marks designs created for this map.</p><p>Search for a title, year or abbreviation such as Arkham Origins, 1989 or BTAS. Rewind and Same city, different worlds visit the other editions.</p>
+export const about = `<h2>Gotham City in Clay</h2><p>Explore Greater Gotham from Amusement Mile to Blackgate. Open City guide to browse the 87 landmarks, take a train or visit four views. As you zoom in, the major landmarks rise first, followed by the surrounding blocks. Gold diamonds mark the main sights.</p><p>This unofficial atlas interprets a north-up city map. The buildings and routes are imagined. Choose the edition at the bottom of the map to visit Three Islands or the earlier versions.</p><p> Rebuilt Gotham brings comics, films, television, animation and the Arkham games together on one map.</p><p>Tap a landmark for its sources, or tap a block to explore its district’s architectural influences. Lore describes the stories. Model explains the sculpted details and imagined locations. Atlas Original marks designs created for this map.</p><p>Search for a title, year or abbreviation such as Arkham Origins, 1989 or BTAS. Rewind and Same city, different worlds visit the other editions.</p>
 <p>Map interaction inspired by <a href="https://map.nateparrott.com/">Nate Parrott’s Clay Map</a>. Geography informed by <a href="https://www.eliotrbrown.com/wp/gotham-city-map/">Eliot R. Brown</a> and <a href="https://www.smithsonianmag.com/arts-culture/cartographer-gotham-city-180951594/">Smithsonian</a>. Early history follows <a href="https://www.dc.com/blog/2022/10/10/a-brief-history-of-gotham-city">DC’s account</a>.</p><p>Place notes draw on Gates of Gotham, Detective Comics #457, both Year One titles, No Man’s Land, the animated series, films and Arkham games. Hidden floors interpret The Court of Owls.</p>
 <p>Rebuilt Gotham brings the districts closer together while keeping the scale of key streets and landmarks. Tap the scale to measure ground distance. Use the layers button for a straight-down map. Street patrol introduces ten faceted clay figures. Figures and moving symbols are enlarged for visibility.</p><small>Drag to explore · Scroll or pinch to zoom · Arrow keys to pan · F for fit · M for map view · N for north · Space to pause · Esc to close</small>`

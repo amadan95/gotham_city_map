@@ -1,3 +1,4 @@
+import { threeIslandsLayout } from './three-islands-layout.ts'
 import { type Id, old, inside, park, crossings } from './data.ts'
 import { type P, Clay, cos, sin, rng, dist, clamp } from './clay.ts'
 import type { Place } from './places.ts'
@@ -8,6 +9,8 @@ import { sculpt } from './scale.ts'
 import { junctions } from './streetlife.ts'
 import { railHeights } from './transit.ts'
 import { Fabric, type Parcel } from './fabric.ts'
+import { centralShedBounds } from './midtown.ts'
+import { districtPigments } from './diorama.ts'
 
 // The polygons below meet on through streets. The plots on either side of
 // these avenues follow different surveys, including the older diagonal grids.
@@ -28,6 +31,8 @@ const brick = ['b56951', 'a55545', 'cc8762', '914e48', 'ae705b', 'd09b72', '965f
 const uptown = ['bc9978', 'ba8462', 'ab6d58', 'cfb697', 'ab7a6e', '9a675b', 'cba186']
 const stone = ['bbac98', 'ba9c84', 'a19b95', '987b6d', 'be8e72', '8a837a', 'bcad8e']
 const glass = ['728897', '7f8d9b', '806b71', '6d778d', '7d8691', '9c948a', 'a59579']
+const midtownStone = ['b3a18a', 'bf9b6e', 'a98970', 'b7aaa0', 'a6755d', 'c2a583', '9d8876']
+const parkRowBrick = ['965b4b', 'a76b52', 'b08061', '7f5046', 'a36654', 'ad896e', '80554f']
 const mill = ['945244', 'a86e58', '83777a', 'ad7961', '756d6d', '8e6050', '835a4d']
 function district(
   name: string,
@@ -609,6 +614,7 @@ const narrows = district(
 )
 export function districtAt(v: Id, x: number, y: number, coast?: P[][]) {
   const q: P = [x, y]
+  if (v === 'three-islands') return threeIslandsLayout.islands.find(i=>inside(q,i.coast))?.name
   if (v === 'begins' && inside(q, coast?.[5] ?? narrows.polygon)) return narrows.name
   if (v !== 'city' && inside(q, park)) return v === 'knight' ? 'Botanical Grounds' : 'Robinson Park'
   const island = v === 'city' ? (y < 735 ? 2 : 3) : coast?.findIndex((p) => inside(q, p))
@@ -697,10 +703,11 @@ const grounds: Record<string, P> = {
   swamp: [17, 14],
 }
 type Box = [number, number, number, number]
-export function reserves(sites: Place[], v: Id) {
+export function reserves(sites: Place[], v: Id, includeElevated = true) {
   const boxes: Box[] = []
   for (const p of sites) {
     if (!p.model) continue
+    if (includeElevated && v === 'modern' && p.id === 'station') boxes.push(centralShedBounds)
     if (v === 'modern' && grounds[p.id]) {
       const [a, b] = grounds[p.id]
       boxes.push([p.x - a, p.y - b, p.x + a, p.y + b])
@@ -908,10 +915,10 @@ function styleOf(
       0.81 - Math.hypot((x - 562) / 85, (y - 602) / 67),
     )
     const ridge = peak * peak * (3 - 2 * peak)
-    n = Math.round(4 + 6 * q + ridge * (8 + 13 * q + (seed % 4 === 1 ? 23 : 0)))
+    n = Math.round(4 + 5 * q + ridge * (5 + 14 * q + (seed % 7 === 1 ? 30 : 0)))
     if (distance < 21 || (Math.abs(x - 620) < 15 && y > 534 && y < 589)) n = Math.min(n, 6 + (seed % 6))
-    type = seed % 5 < (d.style === 5 ? 3 : 1) ? 5 : 3
-    color = (type === 5 ? glass : stone)[Math.floor(seed / 5) % 7]
+    type = seed % 11 < (d.style === 5 ? 3 : 2) ? 5 : 3
+    color = (type === 5 ? glass : midtownStone)[Math.floor(seed / 11) % 7]
   } else if (d.style === 5 || d.name === 'Midtown') {
     const t = clamp(1 - distance / 113)
     // Concentrate height on the central ridge. The space immediately south
@@ -934,9 +941,12 @@ function styleOf(
   if (d.style === 4 && seed % 3 === 0) type = 7
   if (d.style === 2 && seed % 3 === 0) type = 1
   if (v === 'modern') {
+    const pigments = districtPigments[d.name]
+    if (pigments) color = pigments[(seed >>> 7) % pigments.length]
     if (d.name === 'The Bowery' || d.name === 'Park Row' || d.name === 'East End') {
       type = seed % 4 ? 4 : 0
       if (seed % 7 === 0) n += 2
+      if (d.name === 'Park Row') color = parkRowBrick[(seed >>> 7) % parkRowBrick.length]
     }
     if (d.name === 'Burnley' && seed % 4 !== 0) {
       type = 7
@@ -1035,7 +1045,8 @@ export function buildDistricts(
   const past = old(v),
     city = v === 'city',
     kn = v === 'knight',
-    boxes = reserves(sites, v)
+    boxes = reserves(sites, v, false)
+  const plotBoxes = v === 'modern' && sites.some((p) => p.id === 'station') ? [...boxes, centralShedBounds] : boxes
   const made = new Set<string>()
   const parcels = town.parcels
   const barriers: P[][] = boxes.map(([a, b, x, y]) => [
@@ -1409,7 +1420,7 @@ export function buildDistricts(
                   y,
                   Math.abs(cs) * rx + Math.abs(sn) * ry + 0.13,
                   Math.abs(sn) * rx + Math.abs(cs) * ry + 0.13,
-                  boxes,
+                  plotBoxes,
                 )
               )
                 continue

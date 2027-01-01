@@ -115,10 +115,18 @@ function form(p: Parcel) {
   if (area === 'Park Row' || area === 'The Bowery' || area === 'East End') {
     if (corner && pick < 52 && w > 1.1) return 'market'
     if (w > 1.42 && pick < 40) return 'row'
+    if (area === 'Park Row' && pick < 63 && w > 1.08) return 'mansard'
     if (w > 1.37 && pick < 68) return 'court'
     return ''
   }
-  if (area === 'Gotham Heights' && corner && pick < 52) return 'quad'
+  if (['Gotham Heights', 'Uptown', 'North Point', 'Crestwood'].includes(area) && w > 1.44) {
+    if (corner && pick < 51) return 'quad'
+    if (pick < 39) return 'mansard'
+  }
+  if (area === 'The Cauldron' || area === 'The Narrows' || area === 'Otisburg') {
+    if (pick < 31 && w > 1.57) return 'row'
+    if (pick < 52 && w > 1.74) return 'court'
+  }
   if (style === 2 && w > 1.66 && pick < 47) return 'court'
   if (style === 1 && w > 1.51 && pick < 32) return corner ? 'turret' : 'mansard'
   if (style === 3 && h > 2.75 && pick < 54) return 'deco'
@@ -265,6 +273,11 @@ function sculptLot(c: Clay, p: Parcel, shape: ReturnType<typeof form>, near: boo
         top = h * setbacks[j + 1]
       if (!near) {
         c.rect(0, 0, (top + base) / 2, width, depth, top - base, color, 0, 23)
+        if (h > 4.1)
+          for (const side of [-1, 1]) {
+            c.rect(side * width * 0.43, 0, (base + top) / 2, 0.075, depth + 0.06, top - base, stone)
+            c.rect(0, side * depth * 0.42, (base + top) / 2, width + 0.06, 0.075, top - base, stone)
+          }
         c.rect(0, 0, top, width + 0.03, depth + 0.03, 0.093, j === 2 ? (n % 3 ? cap : brass) : stone)
       } else {
         for (const i of [-1, 1]) {
@@ -277,7 +290,10 @@ function sculptLot(c: Clay, p: Parcel, shape: ReturnType<typeof form>, near: boo
       const crown = 1 - 2 * taper
       for (const i of [-1, 1])
         c.rect(i * w * crown * 0.34, 0, h * 0.525, 0.088, d * crown + 0.084, h * 1.05, brass)
-      if (n % 3 === 1) c.put('h', 0, 0, h + 0.34, w * crown, d * crown, 0.69, mint)
+      if (n % 3 === 1) {
+        c.box(0, 0, h + 0.1, w * crown * 0.83, d * crown * 0.92, 0.2, slate)
+        c.put('h', 0, 0, h + 0.41, w * crown * 0.82, d * crown * 0.89, 0.54, '587b70')
+      }
     } else {
       c.rect(0, front, 0.33, w * 0.38, 0.07, 0.57, iron)
       c.rect(0, front + 0.085, 0.62, w * 0.54, 0.24, 0.09, brass)
@@ -693,7 +709,7 @@ function details(c: Clay, p: Parcel, v: Id) {
     r = rng(n + 62)
   const historic = old(v),
     isShop = s === 0 || s === 4 || s === 3 || p.corner
-  const tint = canopies[n % 7],
+  const tint = (v === 'modern' ? ['885243', 'ae865b', '536e61', '744854', '637581', '766c54', '95614b'] : canopies)[n % 7],
     rim = n % 4 === 0 ? 'a6a4a0' : 'd6bc96'
   const tall = h > 3.8 && (s === 5 || s === 8 || s === 3 || s === 6)
   const gable = hasRidge(n, s)

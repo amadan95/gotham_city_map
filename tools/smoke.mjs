@@ -16,7 +16,10 @@ try {
     page.on('response', (r) => {
       if (r.status() >= 400) errors.push(r.url())
     })
-    await page.goto(url)
+    if (url.startsWith('file:')) await page.context().setOffline(true)
+    // Local patrol scenes appear at street scale beside their own landmark.
+    const scene = '?view=three-islands&x=499&y=621&z=18'
+    await page.goto(url + (url.startsWith('file:') ? '#' : '') + scene)
     await page.waitForFunction(() => window.atlas, null, { timeout: 4500 })
     const state = () => page.evaluate(() => window.atlas.state())
     await page.waitForFunction(() => window.atlas.state().episode === 'crime')
@@ -41,12 +44,10 @@ try {
     await page.reload()
     await page.waitForTimeout(440)
     assert.equal(await page.evaluate(() => window.atlas.state().selected), 'alley')
-    await page.click('#clock')
-    await page.click('[data-do="view:rotterdam"]')
-    await page.waitForTimeout(2660)
-    assert.equal(await page.evaluate(() => window.atlas.state().id), 'rotterdam')
+    await page.goto(new URL('?view=rotterdam', url).href)
+    await page.waitForFunction(() => window.atlas?.state().id === 'rotterdam')
     assert.deepEqual(errors, [])
-    console.log('Verified live patrol, pause, plan, search, reload and rewind', url)
+    console.log('Verified live patrol, pause, plan, search, reload and the 1609 link', url)
     await page.close()
   }
 } finally {

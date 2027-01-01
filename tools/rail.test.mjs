@@ -3,8 +3,11 @@ import assert from 'node:assert/strict'
 import { World } from '../src/world.ts'
 import { railService, trainSchedule, railHeights, trainScale } from '../src/transit.ts'
 import { compactPoint } from '../src/rebuilt-grid.ts'
-import { carPitch } from '../src/models.ts'
-import { dist } from '../src/clay.ts'
+import { carPitch, compactRailRoute, copper } from '../src/models.ts'
+import { Clay, dist } from '../src/clay.ts'
+import { places } from '../src/places.ts'
+import { reserves } from '../src/districts.ts'
+import { centralTrainShed } from '../src/midtown.ts'
 
 // A departure must never double back along an earlier piece of rail, even
 // at the closing seam where distances wrap back to zero.
@@ -120,5 +123,77 @@ test('compact tracks retain the station anchors and clear a full-length train', 
     }
   } finally {
     world.dispose()
+  }
+})
+
+test('Gotham Central reserves its train shed and keeps the historic concourse address', () => {
+  const terminal = places('modern').find((place) => place.id === 'station')
+  assert.deepEqual([terminal.x, terminal.y], [593, 605])
+  const reservations = reserves([terminal], 'modern')
+  for (const [x, y] of [
+    [593, 605],
+    [600, 605],
+    [601.9, 611],
+    [597.9, 599],
+  ]) {
+    assert.ok(
+      reservations.some(
+        ([west, north, east, south]) =>
+          x >= west && x <= east && y >= north && y <= south,
+      ),
+      'station footprint must reserve ' + [x, y],
+    )
+  }
+})
+
+test('a Copper carriage clears Gotham Central from approach to departure', () => {
+  const clay = new Clay()
+  try {
+    centralTrainShed(clay)
+    const rail = compactRailRoute(copper)
+    const track = rail.drawn
+    const stop = rail.distance(trainSchedule(copper, 0)[1].to)
+    const floor = railHeights[0] + 0.125
+    const roof = floor + 3.3 * trainScale
+    const makeBounds = (x, y, angle, w, d) => {
+      const halfX =
+        (w * Math.abs(Math.cos(angle)) + d * Math.abs(Math.sin(angle))) / 2
+      const halfY =
+        (w * Math.abs(Math.sin(angle)) + d * Math.abs(Math.cos(angle))) / 2
+      return [x - halfX, x + halfX, y - halfY, y + halfY]
+    }
+    const station = []
+    for (const [key, instances] of Object.entries(clay.data)) {
+      for (let i = 0; i < instances.length; i += 16) {
+        const [x, z, y, angle, w, h, d] = instances.slice(i, i + 7)
+        const bottom = key === 'v' ? z : z - h / 2
+        if (bottom < roof && z + h / 2 > floor)
+          station.push(makeBounds(...compactPoint(x, y), angle, w, d))
+      }
+    }
+    assert.ok(station.length > 10, 'sample both platform edges and shed walls')
+    for (let offset = -9; offset <= 9; offset += 0.05) {
+      const [x, y] = track.get(stop + offset)
+      const [ax, ay] = track.get(stop + offset - 5 * trainScale)
+      const [bx, by] = track.get(stop + offset + 5 * trainScale)
+      const [west, east, north, south] = makeBounds(
+        x,
+        y,
+        Math.atan2(by - ay, bx - ax),
+        16.5 * trainScale,
+        3 * trainScale,
+      )
+      assert.ok(
+        station.every(
+          ([x0, x1, y0, y1]) =>
+            east < x0 || west > x1 || south < y0 || north > y1,
+        ),
+        'carriage overlaps station geometry ' +
+          offset.toFixed(2) +
+          ' units from the stop',
+      )
+    }
+  } finally {
+    clay.dispose()
   }
 })

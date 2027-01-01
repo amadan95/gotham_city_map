@@ -1,3 +1,17 @@
+import { discover } from './discoveries.ts'
+import { clueDressing } from './clues.ts'
+import { type Sighting, sightingProps } from './sightings.ts'
+import { weatherLife } from './weather-life.ts'
+import { districtDressing, districtLife } from './district-routines.ts'
+import type { CityEvent } from './city-history.ts'
+import { bankScene } from './incident-scenes.ts'
+import { buildGotham } from './gotham-city.ts'
+import { railways } from './gotham-transit.ts'
+import { circulation } from './gotham-mobility.ts'
+import { cityLife } from './city-life.ts'
+import { parkRowLife, stationPigeons } from './routines.ts'
+import { waterfrontLife } from './waterfront-life.ts'
+import { buildIslands, islandTransit } from './islands.ts'
 import { compactPoint, compactPose } from './rebuilt-grid.ts'
 import type { Incident } from './patrol.ts'
 import { responsePosition } from './transit.ts'
@@ -17,6 +31,8 @@ import {
 import { plazas, rowMarket, rebuiltStreetSets, rebuiltAtmosphere } from './streetlife.ts'
 import { buildDistricts, wallPath } from './districts.ts'
 import type { Fabric } from './fabric.ts'
+import { centralTrainShed, monarchBlock } from './midtown.ts'
+import { gardenGlasshouse, icePavilion } from './diorama.ts'
 import { Streets, streetCorner, ridge } from './neighborhood.ts'
 import { editionGround, editionLandmark, palette, sign } from './editions.ts'
 import { trip, railService, railHeights, connect, laneHeight, trainScale, type Lane } from './transit.ts'
@@ -227,7 +243,11 @@ function bridgeTrim(c: Clay, [a, b]: Crossing, pioneers: boolean) {
       const x = (side * d) / 4
       for (const j of [-1, 1]) {
         const y = j * 7.5
-        c.box(x, y, 25, 9, 5.8, 58, 'b89f83')
+        c.box(x, y, 25, 9, 5.8, 58, '9f8974')
+        for (const z of [9, 20, 31, 42]) {
+          c.rect(x, y, z, 9.12, 5.94, .46, '827267')
+          c.rect(x, y + j * 2.96, z + 5.5, 2.46, .42, 6.2, '625a55')
+        }
         for (const z of [14, 33, 49, 54]) c.box(x, y, z, 10, 6.7, 1.5, ivory)
         c.put('h', x, y, 58, 10, 7, 7, '47776f')
         c.ball(x, y, 62, 1.2, 1.2, 1.6, lamp, 1)
@@ -278,16 +298,26 @@ function ship(c: Clay, p: [number, number, number], size: number, past = false, 
     c.box(-1, 0, 5.6, 20, 8, 1.2, past ? iron : mint)
     c.cyl(-4, 0, 8, 3, 6, wine)
     c.cyl(-4, 0, 11, 3.1, 1, coal)
+    if (c.compact) {
+      c.box(-1, 0, 6.73, 12, 6.7, 1.26, past ? 'a19b84' : 'a9a493')
+      c.box(3.5, 0, 8.25, 4.2, 5.92, 2.1, 'b5ab92')
+      for (const side of [-1, 1]) {
+        c.rect(3.5, side * 3, 8.46, 3.03, .23, .76, 'd5a266', 0, 1)
+        c.rod([-11, side * 4.4], [10, side * 4.4], 2.14, .17, 'c9b594')
+        for (let level = -10; level <= 10; level += 2)
+          c.cyl(level, side * 4.4, 1.71, .13, .91, 'b0a18b')
+      }
+    }
   }
   for (let i of [-1, 1])
     for (let j = 0; j < 7 * speed; j++)
       c.rod(
         [-10 - j * 4, i * (4 + j * 1.66)],
         [-13 - j * 4, i * (5 + j * 1.66)],
-        (ferryLevel + 0.029) / size,
+        (ferryLevel - c.baseHeight + 0.029) / size,
         0.91 - j * 0.102,
         '91cad6',
-        (ferryLevel + 0.029) / size,
+        (ferryLevel - c.baseHeight + 0.029) / size,
         8,
       )
 }
@@ -467,8 +497,8 @@ class Atmosphere {
       y = 812 + 11 * sin(a),
       h = 19 + 1.3 * sin(t)
     c.at(x, y, a + pi / 2)
-    c.ball(0, 0, h, 3.15, 1.52, 1.66, '304563')
-    c.ball(0.78, 0, h + 0.15, 1.86, 1.46, 1.26, '87b6ce')
+    c.ball(0, 0, h, 3.15, 1.52, 1.66, '3e4b54')
+    c.ball(0.78, 0, h + 0.15, 1.86, 1.46, 1.26, '728e93')
     c.rod([-0.7, 0], [-3.52, 0], h, 0.39, slate, h + 0.54)
     c.box(-3.36, 0, h + 0.84, 0.56, 0.17, 1.12, ivory)
     c.cyl(0, 0, h + 1, 0.17, 0.64, iron)
@@ -488,9 +518,9 @@ class Atmosphere {
     ]) {
       const k = z / s
       c.at(cx, cy, turn, s)
-      c.ball(0, 0, k, 22, 7.31, 7.6, 'af9786')
-      c.ball(0, 0, k, 22.13, 7.47, 1.15, wine)
-      c.box(-9, 0, k, 3.5, 0.52, 6.1, wine)
+      c.ball(0, 0, k, 22, 7.31, 7.6, '677780')
+      c.ball(0, 0, k, 22.13, 7.47, 1.15, '8b7e6a')
+      c.box(-9, 0, k, 3.5, 0.52, 6.1, '535b5f')
       c.box(-9, 0, k, 3.8, 7.23, 0.39, iron)
       c.box(0, 0, k - 4, 6.7, 2.65, 1.85, iron)
       c.box(0, 0, k - 3.9, 6.78, 2.73, 0.61, lamp, 0, 1)
@@ -723,7 +753,13 @@ function consolidatedModel(c: Clay, model: string) {
 }
 
 export class World {
+  population = { cars: 0, people: 0 }
+  district?: ReturnType<typeof buildGotham>
+  islandFerry?: Route
   incident?: Incident
+  bankCall?: CityEvent
+  clueReports?: readonly CityEvent[]
+  sighting?: Sighting
   signal(t: number) {
     const a = this.incident
     return a && a.time < 25 ? Math.atan2(a.y - 812.25, a.x - 552.25) : t * 0.39
@@ -756,6 +792,22 @@ export class World {
     this.id = v
     this.sites = places(v).filter((p) => p.id !== 'batcave')
     this.coast = outline(v)
+    if (v === 'greater-gotham') {
+      this.map.mat.uniforms.grandHarbor = { value: 1 }
+      this.district=buildGotham(this.map,this.streets)
+      districtDressing(this.map)
+      this.rails=railways.map(r=>r.route)
+      this.map.flush()
+      return
+    }
+    if (v === 'three-islands') {
+      this.map.mat.uniforms.grandHarbor = { value: 1 }
+      const { rail, ferry } = buildIslands(this.map, this.streets)
+      this.rails = [rail]
+      this.islandFerry = ferry
+      this.map.flush()
+      return
+    }
     if (v === 'modern') {
       this.map.mat.uniforms.compact.value = this.motion.mat.uniforms.compact.value = 1
       this.air = new Atmosphere(this.motion)
@@ -972,19 +1024,22 @@ export class World {
             }
           }
         }
-        // A steel barrel vault covers the northbound platform at Central.
-        for (let k = -3; k <= 3; k++) {
-          let [x, y, a] = copper.get(copper.ds[60] + k * 4.71 * sculpt)
-          c.at(x, y, a, sculpt)
-          const z = railHeights[0] / sculpt
-          for (let s of [-1, 1]) {
-            c.box(0, 2.66 * s, z + 0.39, 4.85, 3.76, 0.88, slate)
-            c.box(0, 0.956 * s, z + 0.85, 4.8, 0.32, 0.12, gold)
-            c.box(0, 4.51 * s, z + 2, 0.54, 0.62, 5.3, iron)
-            c.box(0, 3.81 * s, z + 4.92, 4.88, 2.36, 0.29, '609194')
-            if (k % 2 === 1) c.box(0, 4.35 * s, z * 0.5, 0.79, 0.77, z, slate)
-            c.rod([0, 4.8 * s], [0, 0], z + 4.57, 0.56, ivory, z + 7.13)
-            if (k % 2) c.ball(0, 4.8 * s, z + 4.37, 0.82, 0.82, 0.91, lamp, 1)
+        if (v === 'modern') centralTrainShed(c)
+        else {
+          // A steel barrel vault covers the northbound platform at Central.
+          for (let k = -3; k <= 3; k++) {
+            let [x, y, a] = copper.get(copper.ds[60] + k * 4.71 * sculpt)
+            c.at(x, y, a, sculpt)
+            const z = railHeights[0] / sculpt
+            for (let s of [-1, 1]) {
+              c.box(0, 2.66 * s, z + 0.39, 4.85, 3.76, 0.88, slate)
+              c.box(0, 0.956 * s, z + 0.85, 4.8, 0.32, 0.12, gold)
+              c.box(0, 4.51 * s, z + 2, 0.54, 0.62, 5.3, iron)
+              c.box(0, 3.81 * s, z + 4.92, 4.88, 2.36, 0.29, '609194')
+              if (k % 2 === 1) c.box(0, 4.35 * s, z * 0.5, 0.79, 0.77, z, slate)
+              c.rod([0, 4.8 * s], [0, 0], z + 4.57, 0.56, ivory, z + 7.13)
+              if (k % 2) c.ball(0, 4.8 * s, z + 4.37, 0.82, 0.82, 0.91, lamp, 1)
+            }
           }
         }
         for (let j = 0; j < harbor.length; j += 11) {
@@ -1096,6 +1151,14 @@ export class World {
         continue
       }
       if (v === 'modern' && modernGround(c, p)) continue
+      if (v === 'modern' && p.id === 'conservatory') {
+        gardenGlasshouse(c.at(p.x, p.y, 0, 0.164))
+        continue
+      }
+      if (v === 'modern' && p.id === 'iceberg') {
+        icePavilion(c.at(p.x, p.y, 0, 0.2))
+        continue
+      }
       if (v === 'modern' && consolidatedModel(c.at(p.x, p.y, 0, sculpt), p.model)) continue
       if (!editionLandmark(c.at(p.x, p.y, 0, sculpt), v, p.id)) landmark(c, p.model, v)
     }
@@ -1106,7 +1169,8 @@ export class World {
         for (let k = -1; k < 2; k++) c.box(k * 14, j * 4, 2.3, 12, 3.38, 3.5, j % 2 ? '9a483a' : '557684')
       }
       if (!past) {
-        streetCorner(c, v)
+        if (v === 'modern') monarchBlock(c)
+        else streetCorner(c, v)
         if (v === 'modern') {
           c.at(699, 675.25)
           for (let j = -7; j <= 7; j++)
@@ -1128,11 +1192,13 @@ export class World {
         for (let j = 0; j < 6; j++) {
           c.rect(-10 + j * 3.82, 19.9, 0.53, 2.2, 0.32, 0.07, ivory)
         }
-        for (let j = 0; j < 4; j++) {
-          let x = -4.4 + j * 2.86,
-            y = 14.93 + 0.65 * (j % 2)
-          c.cyl(x, y, 1.91, 0.19, 3.3, iron)
-          c.put('k', x, y, 3.89, 3.36, 3.36, 1.68, [wine, mint, gold, slate][j])
+        if (v !== 'modern') {
+          for (let j = 0; j < 4; j++) {
+            let x = -4.4 + j * 2.86,
+              y = 14.93 + 0.65 * (j % 2)
+            c.cyl(x, y, 1.91, 0.19, 3.3, iron)
+            c.put('k', x, y, 3.89, 3.36, 3.36, 1.68, [wine, mint, gold, slate][j])
+          }
         }
         for (let k of [-1, 1]) {
           c.at(...parkRow(k * 14, 17), 0, sculpt)
@@ -1203,7 +1269,7 @@ export class World {
     if (kn) chemicalPort(c, this.coast[5], this.streets)
     else if (!natural) amusementPier(c, v, this.coast[1])
     if (v === 'modern') {
-      for (let x of [-1, 1]) c.at(620, 535, 0, sculpt).box(0, x * 12, 56, 27, 2, 2, 'fc765c', 0, 9)
+      for (let x of [-1, 1]) c.at(620, 535, 0, sculpt).box(0, x * 13.69, 56, 27, 2, 2, 'fc765c', 0, 9)
     }
     if (camp || v === 'city') {
       c.at(0, 0, 0, 1, -1).land(
@@ -1287,7 +1353,7 @@ export class World {
         }
     c.flush()
   }
-  update(t: number, z: number, watch: string, elapsed: number, transit = true) {
+  update(t: number, z: number, watch: string, elapsed: number, transit = true, cx = 480, cy = 590, cityTime = t) {
     const c = this.motion,
       v = this.id,
       past = old(v),
@@ -1296,6 +1362,33 @@ export class World {
       kn = v === 'knight',
       winter = v === 'rises'
     this.moving = []
+    if (this.district) {
+      this.population=circulation(c,this.district,t,z,cx,cy,transit,this.moving)
+      districtLife(c, cityTime, z, cx, cy)
+      parkRowLife(c, cityTime, z, cx, cy, true)
+      stationPigeons(c, t, z, cx, cy, true, this.moving.find((item) => item.id === 'copper'))
+      if (this.bankCall) bankScene(c, this.bankCall, cityTime, true, z, cx, cy)
+      weatherLife(c, t, z, cx, cy, true)
+      discover(c, cityTime, true, z, cx, cy)
+      if (this.sighting) sightingProps(c, this.sighting, true, z, cx, cy, dispatchVehicle)
+      if (this.clueReports) clueDressing(c, this.clueReports, cityTime, true, z, cx, cy)
+      c.flush()
+      return
+    }
+    if (this.islandFerry) {
+      islandTransit(c, this.rails[0], this.islandFerry, t, transit, this.moving, ship)
+      waterfrontLife(c, t, z, this.moving)
+      this.population = cityLife(c, t, z, cx, cy)
+      parkRowLife(c, cityTime, z, cx, cy, false)
+      stationPigeons(c, t, z, cx, cy, false, this.moving.find((item) => item.id === 'copper'))
+      if (this.bankCall) bankScene(c, this.bankCall, cityTime, false, z, cx, cy)
+      weatherLife(c, t, z, cx, cy, false)
+      discover(c, cityTime, false, z, cx, cy)
+      if (this.sighting) sightingProps(c, this.sighting, false, z, cx, cy, dispatchVehicle)
+      if (this.clueReports) clueDressing(c, this.clueReports, cityTime, false, z, cx, cy)
+      c.flush()
+      return
+    }
     const move = (id: string, name: string, x: number, y: number, h: number) =>
       this.moving.push({ id, name, x, y, h })
     const scale = clamp(1.21 + (14 - z) * 0.21, 0.85, 1.66)
@@ -1344,7 +1437,7 @@ export class World {
           }
         }
       }
-      if (!past) lights(c.at(695, 675, 0, sculpt), t, watch === 'monarch' || v === '1961')
+      if (!past) lights(c.at(695, 675, 0, sculpt), t, watch === 'monarch' || v === '1961', v === 'modern')
       if (!kn) wheel(c.at(750, 331, 0, sculpt), v === 'city' ? 0 : t)
       if (v === 'modern') {
         rebuiltAtmosphere(c, t, z)

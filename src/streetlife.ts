@@ -210,12 +210,13 @@ export function plazas(c: Clay, sites: Place[], v: Id) {
         c.rect(s * (1.38 + j * 0.304), deep - 0.53, 0.077, 0.018, 0.429, 0.017, 'a88d77')
     }
     if (p.id === 'station') {
-      // The ticket hall meets a glass enclosed walkway to the west platform.
       c.at(x, y, 0, 1, 0.01)
-      c.box(5.64, 0, 3.58, 2.32, 0.97, 0.175, iron)
-      c.box(5.64, 0, 3.88, 2.32, 0.925, 0.514, '64969f')
-      for (let j = 0; j < 8; j++) c.rect(4.57 + j * 0.279, 0, 3.91, 0.045, 0.979, 0.568, ivory)
-      c.box(5.64, 0, 4.211, 2.4, 1, 0.093, slate)
+      if (v !== 'modern') {
+        c.box(5.64, 0, 3.58, 2.32, 0.97, 0.175, iron)
+        c.box(5.64, 0, 3.88, 2.32, 0.925, 0.514, '64969f')
+        for (let j = 0; j < 8; j++) c.rect(4.57 + j * 0.279, 0, 3.91, 0.045, 0.979, 0.568, ivory)
+        c.box(5.64, 0, 4.211, 2.4, 1, 0.093, slate)
+      }
       for (let j = -2; j <= 2; j++) {
         c.box(j * 1.09, 3.45, 0.171, 0.751, 0.681, 0.263, 'b5a58b')
         c.box(j * 1.09, 3.207, 0.7, 0.628, 0.11, 1.19, iron)
@@ -286,7 +287,7 @@ const promenade: Array<[x: number, y: number, angle: number, distance: number]> 
   [594.8, 611.8, 0, 6.2],
   [359.5, 190.85, Math.PI / 2, 1.3],
 ]
-const coats = ['945c4e', '3d5665', 'a68b5a', '52665d', '59495e']
+const coats = ['7d574a', '495a62', 'a28a68', '576452', '5d4c59']
 const skins = ['c89d7d', '946345', 'b98160', '74472f']
 
 export function rebuiltStreetSets(c: Clay) {
@@ -326,7 +327,8 @@ export function rebuiltAtmosphere(c: Clay, t: number, zoom: number) {
           c.box(s * stride * 0.043, s * 0.036, 0.141, 0.066, 0.052, 0.163, '353741')
           c.box(-s * stride * 0.032, s * 0.094, 0.28, 0.046, 0.043, 0.13, tint)
         }
-        c.put('g', 0, 0, 0.263, 0.117, 0.165, 0.20, tint)
+        c.box(0, 0, 0.256, 0.123, 0.163, 0.208, tint)
+        if ((i + j) % 2 === 0) c.box(0.005, 0, 0.217, 0.128, 0.173, 0.04, tint)
         c.put('g', 0.009, 0, 0.397, 0.089, 0.084, 0.108, skins[(i + j) % skins.length])
         if ((i + j) % 3 === 0) c.cyl(0.012, 0, 0.444, 0.113, 0.025, tint)
       }

@@ -1,4 +1,5 @@
-import { campusBlock, conservatory, manor, sign } from './editions.ts'
+import { estateHouse, gardenGlasshouse } from './diorama.ts'
+import { campusBlock, sign } from './editions.ts'
 import { type Id, inside, old, wild, park, pond, crossings } from './data.ts'
 import { type Clay, type P, sin, cos, tau, rng, dist, clamp } from './clay.ts'
 import { gold, mint, iron, lamp, ivory, slate, wine, brick } from './models.ts'
@@ -610,6 +611,19 @@ export function harborWorks(c: Clay, v: Id, coast: P[][], streets: Streets) {
     if (best > 54) continue
     c.at(u, w, angle, 1, 0.1)
     c.box(0, 0.43, 0.016, count * 3.36, 1.57, 0.42, 'b1906f')
+    if (v === 'modern') {
+      c.box(0, 0.08, -0.43, count * 3.38, 1.83, 0.95, '75716b')
+      c.rect(0, 0.89, -0.08, count * 3.4, .11, .24, 'a59a86')
+      for (let k = 0; k < count * 3; k++) {
+        const x = k * 1.1 - (count * 3 - 1) * .55
+        c.rect(x, .994, -.49, .065, .07, .63, '534d48')
+      }
+      for (const side of [-1, 1]) {
+        const x = side * (count * 1.68 - .44)
+        c.cyl(x, .54, .56, .16, 1.15, iron)
+        c.ball(x, .54, 1.16, .29, .29, .32, lamp, 1)
+      }
+    }
     for (let j = 0; j < count; j++) {
       const pos = (j - (count - 1) * 0.5) * 3.28,
         len = (i === 2 && y > 638 ? 4 : 5.7) + r() * 4.67
@@ -839,7 +853,7 @@ export function harborEdges(c: Clay, coast: P[][]) {
         const setback = inland * (0.08 + r() * 0.25)
         c.at(a[0] + (b[0] - a[0]) * f + axis[0] * setback, a[1] + (b[1] - a[1]) * f + axis[1] * setback, angle)
         c.put('t', 0, 0, -0.33, span / count * (0.92 + r() * 0.38), 0.8 + r() * 0.88,
-          0.69 + r() * 0.43, ['77736f', '64676d', '8f8274', '575d65'][Math.floor(r() * 4)], 0.12)
+          0.79 + r() * 0.63, ['77736f', '64676d', '8f8274', '575d65'][Math.floor(r() * 4)], 0.12)
       }
     }
   }
@@ -983,11 +997,11 @@ function arkham(c: Clay, x: number, y: number) {
     if (s === 1) deck.box(0, -9.8, 0.74, 30.9, 0.41, 1.49, cliff)
     for (const t of [-1, 1]) watchtower(deck, s * 15.7, t * 8.8, 4.05)
   }
-  campusBlock(deck.at(x, y - 0.6, 0, 0.159), 'arkham')
+  estateHouse(deck.at(x, y - 0.6, 0, 0.159), true)
   campusBlock(deck.at(x, y - 7.1, 0, 0.103), 'intensive')
   campusBlock(deck.at(x - 11, y - 2.7, 0, 0.122), 'medical')
   campusBlock(deck.at(x + 11, y - 4.6, 0, 0.119), 'prison')
-  conservatory(deck.at(x + 10.6, y + 5.32, 0, 0.105))
+  gardenGlasshouse(deck.at(x + 10.6, y + 5.32, 0, 0.123))
   campusBlock(deck.at(x, y + 10, 0, 0.157), 'gate')
   deck.at(x, y)
   for (const s of [-1, 1]) {
@@ -1036,12 +1050,16 @@ function prison(c: Clay, x: number, y: number) {
   for (const s of [-1, 1]) {
     deck.box(0, 18 * s, 1.81, 53, 0.86, 3.62, '827e76')
     deck.box(0, 18 * s, 3.69, 53, 1.06, 0.21, iron)
-    deck.box(-26, 10 * s, 1.81, 0.86, 16, 3.62, '827e76')
-    for (let j = -25; j <= 25; j += 2) {
-      deck.cyl(j, 18 * s, 3.97, 0.11, 0.83, iron)
-      deck.ball(j, 18 * s, 4.36, 0.16, 0.16, 0.16, 'bbac94')
+    deck.box(0, 18.03 * s, .72, 53.5, 1.21, 1.44, '67605a')
+    deck.box(0, 18.01 * s, 2.8, 53.5, 1.1, .29, '9a8e7d')
+    for (let j = -12; j <= 12; j++) {
+      deck.box(j * 2, 18 * s, 3.88, 1.27, 1.06, .67, '8b8375')
+      if (j % 3 === 0) {
+        deck.box(j * 2, 18.54 * s, 1.59, .61, .38, 3.17, '746d61')
+        deck.ball(j * 2, 18.8 * s, 2.82, .3, .25, .32, 'daa463', 1)
+      }
     }
-    deck.rod([-26, 18 * s], [26, 18 * s], 4.18, 0.086, iron)
+    deck.box(-26, 10 * s, 1.81, 0.86, 16, 3.62, '827e76')
     for (const t of [-1, 1]) watchtower(deck, 26 * s, 18 * t, 6.7)
     for (let j = 0; j < 3; j++) {
       const u = -19 + j * 9
@@ -1105,18 +1123,8 @@ function prison(c: Clay, x: number, y: number) {
 }
 function bristol(c: Clay, x: number, y: number) {
   const deck = platform(c, x, y, 19, 13, terraces.manor, '537348')
-  manor(deck.at(x, y - 2, 0, 0.207), false)
-  deck.at(x, y - 2)
-  deck.put('r', 0, 0, 5.4, 6.8, 12.6, 2.86, '3b485b', Math.PI / 2)
-  for (const s of [-1, 1]) {
-    deck.put('r', s * 4, 0, 5.12, 3.83, 6.8, 2.4, slate)
-    deck.cyl(s * 4, -1.3, 6.42, 0.71, 3.9, brick)
-    deck.cyl(s * 4, -1.3, 8.34, 0.84, 0.32, 'd29064')
-    for (const j of [-1, 1]) deck.put('h', 6.42 * s, j * 2.9, 7.14, 3.35, 3.35, 2.56, iron)
-  }
-  deck.box(4.5, 3.25, 3, 1.16, 0.3, 1.59, 'ffc05c', 0, 1)
-  deck.rect(4.5, 3.43, 3, 0.12, 0.08, 1.66, iron)
-  conservatory(deck.at(x + 12.3, y - 2, 0, 0.084))
+  estateHouse(deck.at(x, y - 2, 0, 0.224))
+  gardenGlasshouse(deck.at(x + 11.75, y - 2, 0, 0.101), true)
   deck.at(x, y)
   deck.path(loop(0, 6.24, 4.36, 2.11), 0.045, 1.02, 'ceaf80')
   deck.path(

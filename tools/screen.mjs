@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { openBrowser } from './browser.mjs'
 import { createServer } from 'vite'
+import { episodes, seconds } from '../src/patrol.ts'
 const server = await createServer({ server: { host: '127.0.0.1', port: 5265 }, logLevel: 'error' })
 await server.listen()
 const b = await openBrowser()
@@ -70,8 +71,8 @@ try {
     await page.mouse.click(state.stage.x, state.stage.y)
     state = await step(3)
     assert.equal(state.tour, 'patrol')
-    for (let i = 0; i < 5; i++) {
-      const tick = i * 210
+    for (let i = 0; i < episodes.length; i++) {
+      const tick = i * seconds * 30
       for (const [n, phase] of [
         [48, 'crime'],
         [82, 'pursuit'],
@@ -85,7 +86,7 @@ try {
         if (n === 113 && phone) await screen('landmarks/mobile-scene-' + i)
       }
     }
-    assert.ok(!(await step(1050)).tour)
+    assert.ok(!(await step(episodes.length * seconds * 30)).tour)
     await page.click('#tour')
     assert.equal((await step(9)).tour, 'rewind')
     await page.keyboard.press('Escape')
@@ -104,7 +105,7 @@ try {
     assert.ok(!(await step(58)).stage)
     console.log(
       phone ? 'Phone' : 'Desktop',
-      'patrol tap, all 5 episodes, exit, playback, settings and historical exclusions passed',
+      'patrol tap, all ' + episodes.length + ' episodes, exit, playback, settings and historical exclusions passed',
     )
     await page.close()
   }

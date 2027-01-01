@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tools/*.test.mjs",
     "capture": "node tools/capture.mjs",
-    "verify": "node tools/verify.mjs"
+    "verify": "node tools/verify.mjs",
+    "verify:living": "node tools/living-city-browser.mjs"
   },
   "dependencies": {
     "three": "0.180.0",

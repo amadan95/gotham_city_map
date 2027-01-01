@@ -1,3 +1,4 @@
+import { type Sighting, sightingPose } from './sightings.ts'
 import { extraZoom, parkRow, atSite } from './scale.ts'
 import * as T from 'three'
 import { Engine, Clay, clamp, cos, ease, mix, pi, tau, sin, type P } from './clay.ts'
@@ -437,6 +438,12 @@ export class Patrol {
     this.scene.add(c.group)
   }
   chooseSpot(e: Engine, w: World, n: number) {
+    if(w.id==='three-islands'){
+      const id=({0:'monarch',1:'wayne',5:'gcpd'} as Record<number,string>)[n]
+      const site=w.sites.find(p=>p.id===id)
+      if(!site||e.z<17)return
+      return [site.x,site.y+(id==='monarch'?-3.8:3.2)] as P
+    }
     const a = episodes[n].site
     const projected = e.project(a[0], a[1])
     const target: P = [e.w * (0.33 + 0.09 * ((3 * n + 4) % 5)), e.h * (0.6 + 0.06 * (n % 3))]
@@ -531,7 +538,7 @@ export class Patrol {
       this.key = key
       this.anchor = spot
     }
-    const [x, y] = e.project(...this.anchor, 0.093)
+    const [x, y] = e.project(...this.anchor, w.id==='three-islands'?.55:.093)
     const scale = showcase
       ? Math.min(e.h * 0.061, e.w * 0.056)
       : 1.12 * Math.min(
@@ -574,6 +581,30 @@ export class Patrol {
     gl.clearDepth()
     gl.render(this.scene, cam)
     gl.autoClear = true
+  }
+  glimpse(e: Engine, sighting: Sighting, regional: boolean) {
+    if (e.z < 15.3 || ['cave', 'pursuit', 'flyover', 'nightwing'].includes(sighting.kind)) return
+    const pose = sightingPose(sighting, regional)
+    if (!pose || pose.alpha <= .01) return
+    const [x, y] = e.project(pose.x, pose.y, pose.h)
+    if (x < 0 || y < 0 || x > e.w || y > e.h) return
+    this.c.at(0, 0, pose.yaw)
+    actor(this.c, pose.actor, {
+      clock:sighting.seconds, bob: .045 * sin(sighting.seconds * 6),
+      run: sighting.kind === 'glide' ? .26 : sighting.kind === 'robin' || sighting.kind === 'batgirl' ? .38 : 0,
+      reach: sighting.kind === 'signal' || sighting.kind === 'roses' ? .68 : .19,
+      lift: sighting.kind === 'glide' ? .72 : 0, hit: 0,
+    }, this.panels)
+    this.render(e, x, y, clamp(e.h / e.span * .37, 2.4, 19), pose.alpha * .94)
+  }
+  bankRescue(e: Engine, site: { x: number; y: number; ground: number }, time: number) {
+    if (e.z < 15.7) return
+    const [x, y] = e.project(site.x, site.y + 1.6, site.ground)
+    if (x < 0 || x > e.w || y < 0 || y > e.h) return
+    const c = this.c
+    c.at()
+    actor(c, 0, { clock: time, bob: .07 * sin(time * 7), reach: .36, run: 0, hit: 0, lift: 0 }, this.panels)
+    this.render(e, x, y, clamp(e.h / e.span * .38, 3.3, 24), ease(time) * ease((15 - time) / 2))
   }
   onScene(e: Engine, a: Incident) {
     if (a.time >= 25) return
@@ -625,12 +656,13 @@ export class Patrol {
         this.panels,
       )
       this.render(e, x, y, scale, ease((e.z - 14.45) / 0.32))
+      const wide = i === 0 || i === 9
       boxes.push({
         id: 'home:' + i,
         x,
-        y: y - scale * 2.84,
-        w: Math.max(44, scale * 3.35),
-        h: Math.max(44, scale * 6.18),
+        y: y - scale * (wide ? 3.06 : 2.84),
+        w: Math.max(44, scale * (wide ? 4.42 : 3.35)),
+        h: Math.max(44, scale * (wide ? 6.62 : 6.18)),
       })
     }
     return boxes

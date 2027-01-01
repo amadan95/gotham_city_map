@@ -134,15 +134,19 @@ export function monarch(c: Clay) {
     c.ball(-6 + j * 12, 15, 1.88, 2.25, 2.25, 2.35, '56826a')
   }
 }
-export function lights(c: Clay, t: number, show = false) {
+export function lights(c: Clay, t: number, show = false, modern = false) {
+  const bladeX = modern ? 0 : -5.7
+  const bladeY = modern ? 11.78 : 12.22
+  const bulbY = modern ? 16.04 : 15.4
+  const letterPitch = modern ? 1.98 : 2.28
   for (let [i, char] of [...'MONARCH'].entries())
     for (let j = 0; j < 25; j++)
       if (glyph[char][Math.floor(j / 5)][j % 5] === '1') {
         let on = !show || i < (t * 4) % 13
         c.rect(
-          -5.7 + ((j % 5) - 2) * 0.37,
-          12.22,
-          24.2 - i * 2.28 - Math.floor(j / 5) * 0.36,
+          bladeX + ((j % 5) - 2) * 0.37,
+          bladeY,
+          24.2 - i * letterPitch - Math.floor(j / 5) * 0.36,
           0.362,
           0.15,
           0.351,
@@ -155,7 +159,7 @@ export function lights(c: Clay, t: number, show = false) {
     for (let z of [5.62, 7.33])
       c.ball(
         -8.5 + i * 0.46,
-        15.4,
+        bulbY,
         z,
         0.26,
         0.26,

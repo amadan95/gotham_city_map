@@ -1,3 +1,8 @@
+import { lightning } from './weather-life.ts'
+import { addressOf } from './gotham-sites.ts'
+import { greaterLabels } from './gotham-labels.ts'
+import {threeIslandsLayout as layout} from './three-islands-layout.ts'
+import {islandRun} from './transit.ts'
 import { Engine, U, ease, clamp, cos, sin, pi, tau, type P } from './clay.ts'
 import { railHeights, trainSchedule, railService } from './transit.ts'
 import { wild } from './data.ts'
@@ -214,6 +219,19 @@ export class Ink {
     g.fillStyle = glow
     g.fillRect(p[0] - 14, p[1] - 14, 28, 28)
   }
+  dispatchSignal(world: World, target: { x: number; y: number }) {
+    const regional = world.id === 'greater-gotham'
+    const building = regional ? addressOf.get('gcpd') : undefined
+    const [x, y] = building?.center ?? layout.anchors.signal
+    const roof = building ? building.floor + building.height : 3.88
+    const a = Math.atan2(target.y - y, target.x - x)
+    const length = regional ? 112 : 30
+    this.g.save()
+    this.g.globalAlpha = .78
+    this.beam(this.e.project(x, y, roof), this.e.project(x + length * cos(a), y + length * sin(a), roof + length * .62),
+      regional ? 26 : 16, '#ffe7b3')
+    this.g.restore()
+  }
   draw(world: World, t: number, dt: number, opt: Options, alpha: number, selected: string, watch: string) {
     const e = this.e,
       g = this.g,
@@ -258,8 +276,45 @@ export class Ink {
         }
       }
     }
+    const flash = lightning(t, U.rain.value, opt.motion && !opt.pause) * U.grandHarbor.value
+    if (flash > .005) {
+      g.globalAlpha = flash
+      g.fillStyle = '#cadbff'
+      g.fillRect(0, 0, w, h)
+    }
     g.globalAlpha = alpha
+    if (v==='greater-gotham') {
+      this.trace?.reserve(this)
+      greaterLabels(this,world,opt,alpha,selected)
+      if (opt.labels && alpha>.01 && e.streetBlend<.05 && (opt.plan||e.pitch<19))
+        this.streetNames(world,dt,alpha,opt.plan,day)
+      return
+    }
+    const atDoor = v === 'three-islands' && e.streetBlend > .05
+    if (v === 'three-islands' && !atDoor) {
+      const [x, y] = layout.anchors.signal
+      const a = t * 0.39
+      this.beam(
+        e.project(x + 0.29 * cos(a), y + 0.29 * sin(a), 3.88),
+        e.project(x + 11 * cos(a), y + 11 * sin(a), 10),
+        15,
+        '#ffe6a3',
+      )
+      if (selected === layout.walk.id) {
+        g.save()
+        g.beginPath()
+        for (const point of layout.walk.points) g.lineTo(...e.project(...point))
+        g.strokeStyle = '#382c27'
+        g.lineWidth = 7
+        g.stroke()
+        g.lineWidth = 4
+        g.strokeStyle = '#ffce68'
+        g.stroke()
+        g.restore()
+      }
+    }
     for (let p of world.sites) {
+      if(v==='three-islands')continue
       if (['gcpd', 'wonder', 'intensive'].includes(p.id)) {
         let a = t * 0.39,
           x = p.x + (p.id === 'gcpd' ? 5 * sculpt : 0),
@@ -282,22 +337,24 @@ export class Ink {
           )
     }
     for (let p of world.moving) {
+      if (atDoor) continue
       const [x, y] = e.project(p.x, p.y, p.h)
       if (p.id === 'airship')
         this.beam([x, y + 15], e.project(p.x + 112 * sin(t), p.y + 113, 11), 46, '#ffdc94')
-      if (opt.transit || /ferry|tug|airship/.test(p.id))
-        this.hits.push({ x, y, w: Math.max(44, (7 * e.h) / e.span), h: 44, id: 'move:' + p.id })
+      if (opt.transit || /ferry|tug|airship|launch|barge|pilot/.test(p.id))
+        this.hits.push({ x, y, w: Math.max(44, ((v === 'three-islands' ? 3 : 7) * e.h) / e.span), h: 44, id: 'move:' + p.id })
     }
-    if (opt.transit && (z < 15.4 || opt.plan)) {
+    if (opt.transit && (v === 'three-islands' ? opt.plan : z < 15.4 || opt.plan)) {
       g.save()
       g.lineCap = 'round'
       g.lineJoin = 'round'
       for (const [i, r] of world.rails.entries()) {
+        const height = v === 'three-islands' ? layout.rail.elevation : railHeights[i]
         const line = ['#ff9d4c', '#4ddab7', '#8ccaff'][i]
         g.globalAlpha = alpha * (opt.plan ? 0.91 : 0.84 * ease((15.3 - z) / 1.31))
         g.beginPath()
         for (const p of r.pts) {
-          let q = e.project(p[0], p[1], railHeights[i] + 0.15)
+          let q = e.project(p[0], p[1], height + 0.15)
           g.lineTo(q[0], q[1])
         }
         g.lineWidth = 4.6
@@ -306,9 +363,9 @@ export class Ink {
         g.lineWidth = 2.35
         g.strokeStyle = line
         g.stroke()
-        for (const stop of trainSchedule(r, i)) {
+        for (const stop of v === 'three-islands' ? [{ from: 0 }] : trainSchedule(r, i)) {
           const pt = r.get(stop.from),
-            [x, y] = e.project(pt[0], pt[1], railHeights[i] + 0.15)
+            [x, y] = e.project(pt[0], pt[1], height + 0.15)
           g.beginPath()
           g.arc(x, y, 3.14, 0, tau)
           g.fillStyle = '#fff7de'
@@ -317,11 +374,11 @@ export class Ink {
           g.stroke()
         }
         // Keep the one-way running direction and the lead cars legible at fit.
-        for (const car of railService(r, i, t)) {
+        for (const car of v === 'three-islands' ? [islandRun(r, t)] : railService(r, i, t)) {
           const [x, y] = r.get(car.d),
             [u, v] = r.get(car.d + 8)
-          const p = e.project(x, y, railHeights[i] + 0.4),
-            q = e.project(u, v, railHeights[i] + 0.4)
+          const p = e.project(x, y, height + 0.4),
+            q = e.project(u, v, height + 0.4)
           g.save()
           g.translate(...p)
           g.rotate(Math.atan2(q[1] - p[1], q[0] - p[0]))
@@ -345,7 +402,9 @@ export class Ink {
       g.restore()
     }
     this.trace?.reserve(this)
+    const overview = v === 'three-islands' && opt.plan
     const priorities = [
+      ...(v==='three-islands'?['wayne','arkham','monarch','station','church','hall']:[]),
       'wayne',
       'wonder',
       'glass',
@@ -385,6 +444,8 @@ export class Ink {
     const rank = (id: string) =>
       id === selected ? -1 : priorities.includes(id) ? priorities.indexOf(id) : 30
     for (let p of [...world.sites].sort((a, b) => rank(a.id) - rank(b.id))) {
+      if (atDoor || (v === 'three-islands' && !overview && z > 17 && Math.hypot(p.x - e.x, p.y - e.y) > 2.1 * e.span)) continue
+      if (v === 'three-islands' && p.kind === 'route' && layout.boats.some(boat => boat.id === p.id)) continue
       const district = p.kind === 'district',
         water = p.kind === 'water',
         route = p.kind === 'route'
@@ -400,9 +461,23 @@ export class Ink {
           id: p.id,
         })
       }
+      if (overview && opt.labels && (layout.buildings.some(site => site.id === p.id) || layout.waterfront.some(s => s.id === p.id))) {
+        g.save()
+        g.globalAlpha = alpha
+        g.beginPath()
+        g.arc(x, y, w < 600 ? 1.7 : 3, 0, Math.PI * 2)
+        g.fillStyle = '#ffcd78'
+        g.fill()
+        g.lineWidth = 1.2
+        g.strokeStyle = '#382919'
+        g.stroke()
+        g.restore()
+      }
+      if(!overview&&v==='three-islands'&&z<17&&p.id!==selected&&!['wayne','monarch','hall','church','park','station','arkham','gcpd'].includes(p.id))continue
       if (!opt.labels || alpha === 0 || (route && !opt.transit)) continue
       let text = district || water ? p.name.toUpperCase() : route ? p.name[0] : p.name
       let size = route ? 12 : district ? (w < 600 ? 11.5 : 13.5) : w < 600 ? (z < 12.5 ? 11.5 : 13) : 14
+      if (overview) size = w < 600 ? 10 : 12
       let fill =
         p.id === 'park' || p.id === 'valley'
           ? day
@@ -466,7 +541,7 @@ export class Ink {
           show = false
       }
       if (!district && !water && !route)
-        y = e.project(p.x, p.y + sculpt * (p.id === 'monarch' ? 17 : 9))[1] + 13
+        y = overview ? y + 14 : e.project(p.x, p.y + sculpt * (p.id === 'monarch' ? 17 : 9))[1] + 13
       if (this.trace?.crosses(x, y, width, 22)) {
         const shifted = !route && this.trace.beside(x, y, width, 22, this.free.bind(this))
         if (!shifted) {

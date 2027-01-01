@@ -1,9 +1,22 @@
-import { flight, streetHits, describeStreet } from './navigation.ts'
+import { discoveries, discoverySite, discoveryVisible } from './discoveries.ts'
+import { CitySound } from './sound.ts'
+import { recordClueCalls, visibleClues } from './clues.ts'
+import { patrolSighting } from './sightings.ts'
+import { scannerStatus } from './scanner.ts'
+import { bankFront, incidentStage, recordBankCalls } from './incident-scenes.ts'
+import { openCityHistory, type CityEvent } from './city-history.ts'
+import { guideContent, scenes } from './gotham-guide.ts'
+import { addressOf, citySign } from './gotham-sites.ts'
+import { districtNames, coasts, lands, bridges, railPlans } from './gotham-map.ts'
+import { entrancePose, signFor } from './landmark-signs.ts'
+import {threeIslandsLayout as layout,blocks,islandBounds,walkDistance} from './three-islands-layout.ts'
+import { walkingCamera, flight, streetHits, describeStreet } from './navigation.ts'
 import { sculpt, extraZoom, maxZoom, parkRow } from './scale.ts'
-import { fitCamera, Measure, metresBetween, formatDistance } from './geography.ts'
+import { regionalPose, fitCamera, harborPose, overheadPose, Measure, metresBetween, formatDistance } from './geography.ts'
 import { cast } from './cast.ts'
 import {
   GothamNight,
+  type Incident,
   calls,
   homeAt,
   patrolTime,
@@ -151,10 +164,17 @@ function spotlight() {
   g.restore()
 }
 
-const idOf = (v: string | null) => (ids.includes(v as Id) ? (v as Id) : 'modern')
+function idOf(p: URLSearchParams): Id {
+  const v = p.get('view')
+  if (ids.includes(v as Id)) return v as Id
+  return ['x', 'y', 'place', 'street', 'tour', 'src'].some((key) => p.has(key)) ? 'modern' : 'greater-gotham'
+}
 const match = (v: Id, id: string) => all.get(v)!.find((p) => p.id === id)
-let world = new World(idOf(params.get('view'))),
+let world = new World(idOf(params)),
   next: World | undefined
+const regional = (v:Id) => v==='greater-gotham'
+const atlasEdition = (v:Id) => regional(v)||v==='three-islands'
+const entranceSign = (id:string) => regional(world.id) ? citySign(id) : signFor(id)
 const warmed = new Map<Id, World>()
 function attach(w: World) {
   e.scene.add(w.map.group, w.motion.group)
@@ -168,6 +188,38 @@ function detach(w: World) {
   w.dispose()
 }
 attach(world)
+const city = capture ? undefined : openCityHistory()
+const audio = new CitySound()
+let lastCitySave = 0
+let lastDispatchSecond = -1
+let latestBankCall: CityEvent | undefined
+let scannerEnabled = false
+let scannerReturn: { id: Id; plan: boolean; pose: [number, number, number, number, number] } | undefined
+const persistenceNotice = document.createElement('p')
+persistenceNotice.setAttribute('role', 'status')
+persistenceNotice.style.cssText = 'position:fixed;z-index:10;bottom:4rem;left:1rem;max-width:min(28rem,85vw);padding:.55rem .8rem;background:#242d3e;color:#fff;border-radius:.4rem'
+persistenceNotice.textContent = 'Gotham can only remember this visit. Your browser has blocked saving city history.'
+persistenceNotice.hidden = true
+document.body.append(persistenceNotice)
+const showStorageStatus = () => { persistenceNotice.hidden = !city?.storageFailed }
+showStorageStatus()
+function suspendCity() {
+  if (!city || cityHidden) return
+  cityHidden = true
+  audio.quiet()
+  city.suspend(Date.now())
+  showStorageStatus()
+}
+function resumeCity() {
+  if (!city || !cityHidden) return
+  cityHidden = false
+  city.resume(Date.now())
+}
+let cityHidden = false
+document.addEventListener('visibilitychange', () => document.hidden ? suspendCity() : resumeCity())
+window.addEventListener('pagehide', suspendCity)
+window.addEventListener('pageshow', resumeCity)
+if (document.hidden) suspendCity()
 let t = 0,
   now = 0,
   last = 0,
@@ -191,7 +243,7 @@ let tour = '',
   cues = new Set<string>(),
   wasPaused = opt.pause
 let beforeTour: Options | undefined
-let fly: { at: (k: number) => number[]; to: number[]; start: number; duration: number } | undefined,
+let fly: { walking?: boolean; at: (k: number) => number[]; to: number[]; start: number; duration: number } | undefined,
   velocity: P = [0, 0]
 const state = () => [e.x, e.y, e.z, e.b, e.pitch]
 function frame(a: number[]) {
@@ -207,10 +259,21 @@ function go(x: number, y: number, z: number, b = e.b, pitch = 0, duration = 1.06
     frame(to)
   }
 }
+let beforeOverview: { pose: number[]; place: string } | undefined
+function frameOverview(duration = 0) {
+  go(...(regional(world.id) ? regionalPose(e.w,e.h,true) : overheadPose(e.w,e.h)), duration)
+}
+function initialPose(id: Id): [number, number, number, number, number] {
+  if (regional(id)) return regionalPose(e.w,e.h)
+  return id === 'three-islands' ? harborPose(e.w, e.h) : [...opening(id, phone()), id === 'modern' ? -0.28 : 0, id === 'modern' ? 23 : 0]
+}
 function reset(id: Id) {
-  go(...opening(id, phone()), id === 'modern' ? -0.28 : 0, id === 'modern' ? 23 : 0, 0)
+  go(...initialPose(id), 0)
 }
 function climate(v: Id, instant = false, dt = 0) {
+  const grandHarbor = +atlasEdition(v)
+  U.regional.value=+regional(v)
+  if (grandHarbor) v = 'modern'
   if (instant) {
     sky = view(v)[5]
     air = view(v)[6]
@@ -238,7 +301,9 @@ function climate(v: Id, instant = false, dt = 0) {
     )
   }
   const values = {
+    grandHarbor,
     strength: v === 'modern' ? 0.54 : +!!palette[v],
+    diorama: +(v === 'modern'),
     settle: v === 'city' ? 0.48 : v === 'rises' ? 0.83 : 1,
     day,
     warm,
@@ -401,6 +466,10 @@ function save(push = false) {
   })
   if (world.id === 'modern' && source !== 'all') query.set('src', source)
   if (opt.plan) query.set('map', 'flat')
+  if (pitch > 46) {
+    query.set('aim', e.streetHeight.toFixed(3))
+    query.set('floor', e.streetFloor.toFixed(3))
+  }
   if (selected && !selected.startsWith('home:')) query.set('place', selected)
   const road = world.streets.names[streetIndex]
   if (road) {
@@ -411,7 +480,7 @@ function save(push = false) {
 }
 function restore() {
   const p = new URLSearchParams(queryString()),
-    id = idOf(p.get('view'))
+    id = idOf(p)
   if (next) {
     detach(next)
     next = undefined
@@ -424,17 +493,21 @@ function restore() {
   }
   world.map.mat.uniforms.side.value = world.motion.mat.uniforms.side.value = 0
   filterBy(p.get('src'))
+  beforeOverview = undefined
   opt.plan = p.get('map') === 'flat'
   e.plan = +opt.plan
   measure.toggle(false)
   reset(id)
+  if (opt.plan && atlasEdition(id) && !p.has('x')) frameOverview()
   climate(id, true)
   const value = (k: string, n: number) => (p.has(k) && isFinite(Number(p.get(k))) ? Number(p.get(k)) : n)
   e.x = value('x', e.x)
   e.y = value('y', e.y)
   e.z = clamp(value('z', e.z), 10, maxZoom)
   e.b = value('bearing', e.b)
-  e.pitch = clamp(value('pitch', e.pitch), -12, 24)
+  e.pitch = clamp(value('pitch', e.pitch), -12, atlasEdition(world.id) ? 64 : 24)
+  e.streetHeight = clamp(value('aim', 1.32), 0, 9)
+  e.streetFloor = clamp(value('floor', .48), 0, 6)
   U.hist.value.fill(e.z)
   let s = skies.findIndex((x) => x.toLowerCase() === p.get('time')),
     a = weather.findIndex((x) => x.toLowerCase() === p.get('weather'))
@@ -443,7 +516,11 @@ function restore() {
   climate(id, false, 50)
   dismiss()
   clearCard()
-  if (p.has('place')) visit(p.get('place')!, p.has('x'), false)
+  if (p.has('place')) {
+    const place = p.get('place')!
+    visit(place, p.has('x'), false)
+    if (e.pitch > 46 && entranceSign(place)) streetCard(place)
+  }
   else if (p.has('street')) {
     const n = p.get('street')!
     const i = Number(p.get('section'))
@@ -455,6 +532,7 @@ function restore() {
   }
 }
 function clearCard() {
+  if(fly?.walking)fly=undefined
   caveOpen = false
   card.hidden = true
   card.innerHTML = ''
@@ -478,14 +556,11 @@ function panelFor(name: string, html: string) {
   panel.scrollTop = 0
 }
 function showClock() {
-  if (tour !== 'rewind') {
-    if (world.id !== 'modern') change('modern')
-    return
-  }
+
   let html = '<h2>Explore Gotham</h2>'
   for (let [i, g] of groups.entries()) {
     html += '<h3>' + g + '</h3>'
-    for (let [id, title, date, note, group, , , color] of views)
+    for (let [id, title, date, note, group, , , color] of [...views].sort((a,b)=>+atlasEdition(b[0])-+atlasEdition(a[0])))
       if (group === i)
         html += action(
           'view:' + id,
@@ -504,6 +579,7 @@ function showClock() {
   panelFor('clock', html)
 }
 const night = new GothamNight()
+let lastRecordedPatrol: Incident | undefined
 const alertButton = $('alert')
 const vehicle = (id: string) => ['batmobile', 'batwing', 'batboat'].includes(id)
 const available = () => night.enabled && opt.incidents && opt.motion && !reduced
@@ -601,6 +677,18 @@ function tickNight(dt: number) {
   const canRun = available() && !suspended()
   world.incident = canRun ? night.step(world, opt.pause || menu === 'log' ? 0 : dt) : undefined
   const a = world.incident
+  if (city && a && a !== lastRecordedPatrol) {
+    lastRecordedPatrol = a
+    const startsAt = Math.max(0, city.elapsed - a.time)
+    city.add({
+      id: 'patrol-' + a.site + '-' + startsAt.toFixed(3),
+      site: a.site,
+      startsAt,
+      endsAt: startsAt + 25,
+      repairedAt: startsAt + 40,
+      headline: 'Gotham Gazette · ' + a.title + ' at ' + a.landmark,
+    })
+  }
   if (vehicle(follow) && (!a || (!opt.pause && a.time >= 39.99))) clearCard()
   alertButton.hidden = !a || !!menu || !card.hidden
   if (a) {
@@ -652,6 +740,9 @@ function showSettings() {
         .map(([k, l]) => action('opt:' + k, l, 'row switch ' + (opt[k as keyof Options] ? 'checked' : '')))
         .join('') +
       nightSettings() +
+      action('soundscape', audio.state === 'unavailable' ? 'Soundscape unavailable' : 'Soundscape',
+        'row switch ' + (audio.state === 'on' ? 'checked' : '')) +
+      (atlasEdition(world.id) ? action('scanner', 'GCPD scanner', 'row switch ' + (scannerEnabled ? 'checked' : '')) : '') +
       action('photo', icon('camera') + ' Photo mode', 'row') +
       action('share', icon('share') + ' Copy map link', 'row') +
       action('alt', 'Same city, different worlds', 'row') +
@@ -690,14 +781,19 @@ function find() {
     rows: string[] = [],
     seen = new Set<string>()
   const bySource = q.length >= 3 && all.get('modern')!.some((p) => sourceMatch(p, q))
-  for (const id of [world.id]) {
+  for (const id of world.id === 'three-islands' && q.length >= 3
+    ? ([world.id, 'modern'] as Id[])
+    : [world.id]) {
     for (let p of all.get(id)!) {
+      if (id !== world.id && (match(world.id, p.id) || p.kind !== 'site')) continue
       const event = events.find(
-        (ev) => ev.id === p.id && id === 'modern' && q && ev.name.toLowerCase().includes(q),
+        (ev) =>
+          world.id === id && ev.id === p.id && id === 'modern' && q && ev.name.toLowerCase().includes(q),
       )
       if (event && seen.has('event-' + event.id)) continue
       if (event) seen.add('event-' + event.id)
-      const credit = bySource && id === 'modern' && !event ? sourceMatch(p, q) : undefined
+      const credit =
+        bySource && (id === 'modern' || atlasEdition(id)) && !event ? sourceMatch(p, q) : undefined
       if (
         !event &&
         ((!credit && !(p.name + ' ' + p.aliases + ' ' + p.area).toLowerCase().includes(q)) || seen.has(p.id))
@@ -716,10 +812,14 @@ function find() {
           '</span>',
         'row',
       )
-      if (here && q && name.toLowerCase().startsWith(q)) rows.unshift(row)
+      if (here && (q ? (regional(id)?name.toLowerCase()===q:name.toLowerCase().startsWith(q)) : p.id === layout.walk.id)) rows.unshift(row)
       else rows.push(row)
       seen.add(p.id)
     }
+  }
+  if(world.district && !q) {
+    const featured=['wayne','station','arkham','monarch','manor','gcpd','mile-wheel','goodwin','lady-gotham','blackgate','star-labs','academy']
+    rows=featured.map(id=>match(world.id,id)!).map(p=>action('place:greater-gotham:'+p.id,'<span>'+p.name+'<small>'+p.area+'</small></span>','row'))
   }
   if (q.length >= 3) {
     const matches = streetHits(world, q, [e.x, e.y]).slice(0, 12)
@@ -727,13 +827,14 @@ function find() {
       action('street:' + index, '<span>' + name + '<small>' + area + ' · Street</small></span>', 'row'),
     )
     if (roads.length) {
-      const pos = matches[0].name.toLowerCase() === q ? 0 : Math.min(6, rows.length)
+      const exact=world.district && world.sites.some(s=>s.name.toLowerCase()===q)
+      const pos = !exact&&matches[0].name.toLowerCase() === q ? 0 : Math.min(6, rows.length)
       rows.splice(pos, 0, ...roads)
     }
   }
   panelFor(
     'search',
-    (q ? '' : '<h3>Explore nearby</h3>') +
+    (q ? '' : world.district?'<h3>Landmarks</h3>':'<h3>Explore nearby</h3>') +
       (rows.slice(0, bySource ? rows.length : 12).join('') || '<p>No matching place in this atlas.</p>'),
   )
 }
@@ -774,6 +875,53 @@ function openStreet(index: number, keep = false, push = true) {
   if (push) save(true)
 }
 function focusPlace(p: Place) {
+  if (regional((next??world).id)) {
+    opt.plan=false
+    beforeOverview=undefined
+    const s=addressOf.get(p.id)
+    if (!s) {
+      const bridge=p.id.startsWith('bridge-')?bridges[+p.id.slice(7)]:undefined
+      const l=bridge?Math.hypot(bridge.b[0]-bridge.a[0],bridge.b[1]-bridge.a[1]):0
+      const width=bridge?l*1.16:p.id==='alley'?23:p.id==='cemetery'||p.id==='arkham-landing'?39:
+        p.id==='reservoir'||p.id==='park'?91:p.kind==='water'?225:161
+      const span=width*(phone()?1.9:1)
+      const b=bridge?-Math.atan2(bridge.b[1]-bridge.a[1],bridge.b[0]-bridge.a[0])+.19:p.id==='alley'?Math.PI-.18:-.19
+      const offset=phone()?span*.19:0
+      return go(p.x+Math.sin(b)*offset,p.y+Math.cos(b)*offset,13+Math.log2(660/span),b,bridge?25:14)
+    }
+    if(!phone()){
+      if(p.id==='station')return go(434,360,16.89,.15,36)
+      if(p.id==='monarch')return go(483,548,18.14,Math.PI+.065,25)
+      if(p.id==='grand-pier')return go(434,389,17.21,-.36,32)
+      if(p.id==='arkham')return go(256,327,15.9,-.12,37)
+    }
+    const b=-s.yaw-(p.id==='prison'||p.id==='intensive'?.46:.17)
+    const tower=p.id==='wayne'&&!phone()
+    const span=Math.max(s.footprint[0]*1.26,s.footprint[1]*1.05,p.h*(tower?2:1.71),16)*(phone()?1.98:1)
+    const shift=(phone()?span*.23:0)-p.h*(tower?.84:.61)
+    const side=phone()?0:Math.min(.19,190/e.w)*span
+    const pitch=p.id==='prison'||p.id==='intensive'||p.id==='medical'?1:p.id==='wayne'?26:18
+    return go(p.x+Math.sin(b)*shift-Math.cos(b)*side,p.y+Math.cos(b)*shift+Math.sin(b)*side,
+      13+Math.log2(660/span),b,pitch)
+  }
+  if ((next ?? world).id === 'three-islands') {
+    // Compose the landmark and its approaches together on wider screens.
+    if (!phone()) {
+      if (p.id === 'monarch') return go(p.x + 4, p.y + 4, 18.9, 3.97, 44)
+      if (p.id === 'station') return go(483, 575, 17.6, 0.57, 41)
+      if (p.id === 'arkham') return go(p.x + 4, p.y - 6, 16.86, -.09, 39)
+      if (p.id === 'grand-pier') return go(486.5, 606, 18.04, -.33, 32)
+      if (p.id === 'ironworks') return go(559, 625, 18.1, 2.76, 29)
+      if (p.id === 'sound-light') return go(540, 586, 17.46, -.42, 36)
+    }
+    const door = signFor(p.id)
+    const b = door ? -door.yaw - .15 : -.12
+    const site = layout.buildings.find(site => site.id === p.id) ?? layout.waterfront.find(site => site.id === p.id)
+    const span = Math.max((site?.footprint[0] ?? 0) * 1.12, p.h * 1.85, p.id === 'station' ? 15 : 11) * (phone() ? 1.88 : 1)
+    const shift = (phone() ? span * 0.23 : 0) - p.h * (p.id === 'monarch' ? 0.32 : 0.57)
+    go(p.x + Math.sin(b) * shift, p.y + Math.cos(b) * shift, 13 + Math.log2(660 / span), b, 24)
+    return
+  }
   const height = p.h / sculpt
   let z =
     p.kind === 'district' || p.kind === 'water'
@@ -854,6 +1002,24 @@ function visit(id: string, keep = false, push = true) {
   clearCard()
   let p = match(world.id, id)
   if (!p) return
+  if (id === layout.walk.id) {
+    selected = id
+    if (!keep) go(p.x, p.y + (phone() ? 6 : 0), phone() ? 16.48 : 17, 0)
+    card.hidden = false
+    card.innerHTML =
+      closeBtn() +
+      '<small>' +
+      formatDistance(walkDistance()) +
+      ' · Walking route</small><h2>' +
+      p.name +
+      '</h2><p>Monarch Theatre · Robinson Park · Harbor crossing · Gotham Central</p>' +
+      action('walk:forward', 'To Central', 'primary') +
+      action('walk:reverse', 'To Monarch', 'pill') +
+      layout.walk.beats.map((beat, i) => action('beat:' + i, beat.name, 'pill')).join('') +
+      action('share', 'Copy link', 'pill')
+    if (push) save(true)
+    return
+  }
   if (p.kind === 'route') {
     ride(id)
     return
@@ -871,16 +1037,44 @@ function visit(id: string, keep = false, push = true) {
     '</small><h2>' +
     p.name +
     '</h2>' +
-    (world.id === 'modern'
+    (world.id === 'modern'||(atlasEdition(world.id)&&p.sources.length)
       ? credits(p)
       : '<p>' + p.note + '</p><small>' + p.source + ' · Model placement imagined</small>') +
     '<div class="card-actions">' +
     (world.id === 'modern' && (id === 'manor' || id === 'batcave')
       ? action('reveal', 'Reveal Batcave', 'primary')
       : '') +
-    (world.id !== 'modern' ? action('view:modern', 'Return to Rebuilt Gotham', 'pill') : '') +
+    (atlasEdition(world.id) && entranceSign(id) ? action('entrance:' + id, 'Street view', 'primary') : '') +
+    (world.id === 'three-islands' && ['station','monarch','park','alley'].includes(id)?action('place:three-islands:park-row-spine','Park Row Spine · '+formatDistance(walkDistance()),'primary'):'')+
+    (world.id === 'three-islands' ? action('view:greater-gotham','Greater Gotham','pill') : '') +
+    (world.id !== 'modern' ? action('view:modern', 'Rebuilt Gotham', 'pill') : '') +
+    (world.id !== 'three-islands'? action('view:three-islands','Three Islands','pill'):'')+
     action('share', icon('share') + '<span class=sr>Copy map link</span>', 'pill') +
     '</div>'
+  if (city && atlasEdition(world.id)) {
+    const collection = discoveries.filter((entry) =>
+      discoverySite(entry, regional(world.id))?.id === id && discoveryVisible(entry, city.elapsed, U.day.value < .58))
+    for (const found of collection) {
+      const detail = document.createElement('p')
+      detail.textContent = found.note
+      card.querySelector('h2')?.after(detail)
+    }
+    const clue = visibleClues(city.events, city.elapsed).find((entry) =>
+      entry.site === id || (world.id === 'three-islands' && 'islandSite' in entry && entry.islandSite === id))
+    if (clue) {
+      const detail = document.createElement('p')
+      detail.textContent = clue.note
+      card.querySelector('h2')?.after(detail)
+    }
+  }
+  if (city && id === 'gazette' && atlasEdition(world.id)) {
+    const story = city.events.filter((event) => event.endsAt <= city.elapsed).at(-1)
+    if (story) {
+      const headline = document.createElement('p')
+      headline.textContent = story.headline
+      card.querySelector('h2')?.after(headline)
+    }
+  }
   card.scrollTop = 0
   if (push) save(true)
 }
@@ -906,14 +1100,19 @@ function eventCard(id: string) {
 function ride(id: string) {
   dismiss()
   clearCard()
-  if (vehicle(id)) {
+  if (regional(world.id)) {
+    opt.plan=false
+    if(id!=='ferry')opt.transit=true
+  } else if (vehicle(id)) {
     opt.plan = false
     opt.pause = false
+  } else if (world.id === 'three-islands' && layout.boats.some(b => b.id === id)) {
+    opt.plan = false
   } else if (id !== 'ferry' && id !== 'steam-ferry') opt.transit = true
   fly = undefined
   velocity = [0, 0]
   follow = id
-  const routeIndex = ['copper', 'jade', 'metro'].indexOf(id.replace(/\d+$/, ''))
+  const routeIndex = regional(world.id)?railPlans.findIndex(plan=>plan.id===id):['copper', 'jade', 'metro'].indexOf(id.replace(/\d+$/, ''))
   const points = world.rails[routeIndex]?.pts
   const distance = points?.slice(1).reduce(
     (total, point, i) => total + metresBetween(points[i], point, world.id === 'modern'), 0,
@@ -957,6 +1156,10 @@ function change(id: Id, place = '') {
   clearCard()
   watch = ''
   after = place
+  if(regional(world.id)||regional(id)) {
+    opt.plan=false
+    beforeOverview=undefined
+  }
   next = warmed.get(id) ?? new World(id)
   warmed.delete(id)
   attach(next)
@@ -984,6 +1187,8 @@ function change(id: Id, place = '') {
       if (p) go(target.x, target.y - target.h * 0.27 + (phone() ? e.span * 0.2 : 0), e.z, e.b, 0, 1.15)
       else focusPlace(target)
     } else if (id === 'modern') go(...opening(id, phone()), -0.28, 23)
+    else if (atlasEdition(id) || atlasEdition(world.id))
+      go(...initialPose(id))
     else if (editions.some((x) => x === id || x === world.id)) go(...opening(id, phone()), 0)
   }
 }
@@ -1133,7 +1338,7 @@ function direct() {
     if (play >= 48) stop(true)
     return
   }
-  const blade = e.project(...parkRow(-6, 12), 22 * sculpt),
+  const blade = e.project(...parkRow(0, 11.78), 22 * sculpt),
     clock = center($('clock'))
   const glide = (a: P, b: P, start: number, d: number) => {
     let k = ease((play - start) / d)
@@ -1142,7 +1347,7 @@ function direct() {
 
   if (play < 3) pointer.hidden = true
   else if (play < 10.8) {
-    const bulbs = e.project(...parkRow(-8 + 16 * ease((play - 5.42) / 1.01), 15), 7 * sculpt)
+    const bulbs = e.project(...parkRow(-8 + 16 * ease((play - 5.42) / 1.01), 16.04), 7.33 * sculpt)
     if (play < 4.96) glide([e.w * 0.76, e.h * 0.65], blade, 3, 1.4)
     else if (play < 6.5) glide(blade, bulbs, 4.96, 0.52)
     else glide(bulbs, blade, 6.5, 2.33)
@@ -1174,10 +1379,103 @@ function direct() {
   cue(28.8, () => change('rotterdam'))
   if (play >= 38.3) stop(true)
 }
+function streetCard(id: string) {
+  const s = entranceSign(id)
+  if (!s) return
+  card.hidden = false
+  card.innerHTML = closeBtn() + '<small>' + s.text + '</small>' +
+    '<div class="card-actions">' + action('place:'+world.id+':' + id, 'See building', 'primary') +
+    action('share', icon('share') + '<span class=sr>Copy map link</span>', 'pill') + '</div>'
+}
 function interact(doit: string) {
   const [a, b, c] = doit.split(':'),
     v = b as Id
+  if (a === 'soundscape') {
+    if (audio.state === 'on') {
+      audio.disable()
+      showSettings()
+    } else void audio.enable().then(() => {
+      if (menu === 'settings') showSettings()
+    })
+    return
+  }
+  if (a === 'scanner' || a === 'scanner-off') {
+    scannerEnabled = a === 'scanner' && !scannerEnabled
+    if (!scannerEnabled) scannerReturn = undefined
+    dismiss()
+    const scanner = $('gcpd-scanner')
+    scanner.hidden = !scannerEnabled
+    if (scannerEnabled) scanner.querySelector<HTMLButtonElement>('button:last-child')?.focus()
+    else $('settings').focus()
+    return
+  }
+  if (a === 'scanner-locate') {
+    if (!scannerEnabled || !city || !opt.incidents || tour || next || !atlasEdition(world.id) ||
+        !scannerStatus(latestBankCall, city.elapsed)) return
+    scannerReturn ??= { id: world.id, plan: opt.plan, pose: [e.x, e.y, e.z, e.b, e.pitch] }
+    const site = bankFront(regional(world.id))
+    dismiss()
+    clearCard()
+    opt.plan = false
+    go(site.x, site.y, phone() ? 16.7 : 17.85, site.angle, 29)
+    return
+  }
+  if (a === 'scanner-return') {
+    if (scannerReturn?.id === world.id && !tour && !next) {
+      opt.plan = scannerReturn.plan
+      go(...scannerReturn.pose)
+    }
+    scannerReturn = undefined
+    return
+  }
   if (['night', 'log', 'call', 'hero', 'live', 'track', 'boat'].includes(a)) return dispatchClick(a, b)
+  if (a==='scene' && world.district) {
+    const scene=scenes[Number(b)]
+    if(!scene)return
+    dismiss()
+    clearCard()
+    opt.plan=false
+    beforeOverview=undefined
+    e.streetHeight=4.22
+    e.streetFloor=.85
+    go(...(phone()?scene.phone:scene.desktop))
+    save(true)
+    return
+  }
+  if (a === 'entrance' && atlasEdition(world.id)) {
+    const s = entranceSign(b)
+    if (!s) return
+    opt.plan = false
+    beforeOverview = undefined
+    e.streetHeight = s.z
+    e.streetFloor = s.floor
+    go(...entrancePose(s, e.w, e.h))
+    streetCard(b)
+    save(true)
+    return
+  }
+  if (a === 'beat') {
+    const beat = layout.walk.beats[+b]
+    const [x, y] = layout.walk.points[beat.camera]
+    const theatre = beat.camera === 0
+    const offset = phone() ? (theatre ? -3 : 3) : 0
+    go(x, y + (theatre ? 1.8 : 0) + offset, phone() ? 18 : 18.65, theatre ? Math.PI : 0, 16)
+    return
+  }
+  if (a === 'walk') {
+    const pose = walkingCamera(layout.walk.points, b === 'reverse', phone())
+    fly = undefined
+    velocity = [0, 0]
+    if (opt.motion) {
+      opt.pause = false
+      frame(pose(0))
+      fly = { walking: true, at: pose, to: pose(1), start: now, duration: walkDistance() / 19 }
+    } else {
+      frame(pose(1))
+      save()
+    }
+    return
+  }
   if (a === 'reveal') caveToggle(true)
   if (a === 'photo') photoMode(true)
   if (a === 'leave') photoMode(false)
@@ -1288,11 +1586,27 @@ function menuClick(id: string) {
   if (measure.active && !['plus', 'minus', 'plan', 'fit', 'compass'].includes(id)) measure.toggle(false)
   if (id === 'plan') {
     opt.plan = !opt.plan
+    if (atlasEdition(world.id)) {
+      if (opt.plan) {
+        beforeOverview = { pose: fly?.to ?? state(), place: selected }
+        dismiss()
+        clearCard()
+        frameOverview(0.82)
+      } else {
+        if (beforeOverview && !selected) {
+          const [x, y, z, bearing, pitch] = beforeOverview.pose
+          go(x, y, z, bearing, pitch)
+          if (beforeOverview.place) visit(beforeOverview.place, true, false)
+        }
+        beforeOverview = undefined
+      }
+    }
     save()
     return
   }
   if (id === 'active' && tour !== 'rewind') {
-    if (world.id !== 'modern') change('modern')
+    if(atlasEdition(world.id))showClock()
+    else change('three-islands')
     return
   }
   if (id === 'active') id = 'clock'
@@ -1300,6 +1614,7 @@ function menuClick(id: string) {
     dismiss(true)
     return
   }
+  if (id==='city-guide' && world.district) panelFor('city-guide',guideContent())
   if (id === 'clock') showClock()
   if (id === 'settings') showSettings()
   if (id === 'weather') atmosphere()
@@ -1307,7 +1622,9 @@ function menuClick(id: string) {
   if (id === 'compass') go(e.x, e.y, e.z, 0)
   if (id === 'fit') {
     clearCard()
-    go(...fitCamera(world, e.w, e.h, opt.plan), 0)
+    if (regional(world.id)) go(...regionalPose(e.w,e.h,opt.plan),.72)
+    else if (world.id === 'three-islands' && opt.plan) frameOverview(0.72)
+    else go(...fitCamera(world, e.w, e.h, opt.plan), 0)
   }
   if (id === 'plus' || id === 'minus')
     go(e.x, e.y, clamp((fly?.to[2] ?? e.z) + (id === 'plus' ? 0.72 : -0.72), 10, maxZoom), e.b, 0, 0.32)
@@ -1406,6 +1723,7 @@ function manual() {
 function scale(x: number, y: number, z: number, delta = 0) {
   let a = e.ground(x, y)
   e.z = clamp(z, 10, maxZoom)
+  if (e.pitch > 46 && e.z < 17.1) e.pitch = 36
   e.b += delta
   e.pose()
   e.shiftGround(a, e.ground(x, y))
@@ -1540,6 +1858,7 @@ map.onpointercancel = (ev) => fingers.delete(ev.pointerId)
 window.onresize = () => {
   e.resize()
   ink.resize()
+  if (opt.plan && atlasEdition(world.id) && !selected) frameOverview()
   if (photo) guide()
 }
 window.onpopstate = () => {
@@ -1563,14 +1882,22 @@ let histTime = 0,
   active = '',
   perfTime = 0,
   count = 0
-const vIsRebuilt = () => (next ?? world).id === 'modern'
 function draw(dt: number) {
   now += dt
+  if (city && !cityHidden && !opt.pause) {
+    city.tick(dt)
+    if (now - lastCitySave >= 15) {
+      city.save(Date.now())
+      showStorageStatus()
+      lastCitySave = now
+    }
+  }
   if (tour) {
     if (!opt.pause) play += dt
     t = play
     direct()
   } else if (!opt.pause) t += dt
+  if (fly?.walking && opt.pause) fly.start += dt
   if (fly) {
     const u = (now - fly.start) / fly.duration,
       k = ease(u),
@@ -1612,35 +1939,73 @@ function draw(dt: number) {
   )
   U.t.value = t
   U.secret.value = +opt.hidden
+  // Run the little construction wave on zoom, even when traffic is paused.
+  // With reduced motion the same settled skyline is shown immediately.
+  if(world.district&&!opt.motion)U.hist.value.fill(e.z)
   histTime += dt
   while (histTime >= 0.009) {
     U.hist.value.copyWithin(1, 0)
     U.hist.value[0] = e.z
     histTime -= 0.009
   }
+  U.riseZoom.value=opt.motion ? (e.z*2+U.hist.value[6]+U.hist.value[15]+U.hist.value[24]+U.hist.value[31])/6 : e.z
   tickNight(dt)
-  for (let w of next ? [world, next] : [world]) w.update(t, e.z, watch, t - watchStart, opt.transit)
+  if (city && Math.floor(city.elapsed) !== lastDispatchSecond) {
+    recordBankCalls(city)
+    recordClueCalls(city)
+    latestBankCall = city.events.filter((record) => record.site === 'bank').at(-1)
+    lastDispatchSecond = Math.floor(city.elapsed)
+  }
+  for (const w of next ? [world, next] : [world]) {
+    w.clueReports = opt.incidents && city && atlasEdition(w.id) ? city.events : undefined
+    w.bankCall = opt.incidents && atlasEdition(w.id) ? latestBankCall : undefined
+    const clock = city?.elapsed ?? t
+    const rescue = w.bankCall && incidentStage(w.bankCall, clock) === 'rescue'
+    w.sighting = opt.incidents && opt.motion && !tour && !opt.plan && !photo && !rescue &&
+      atlasEdition(w.id) && U.day.value < .58 ? patrolSighting(clock, city?.seed ?? 0) : undefined
+    w.update(t, e.z, watch, t - watchStart, opt.transit, e.x, e.y, city?.elapsed ?? t)
+  }
   if (follow) {
     let m = world.moving.find((p) => p.id === follow)
     if (m) {
       // Fast responders cover several street blocks per frame. Track their
       // position more closely than rail traffic on a narrow phone viewport.
       const k = opt.motion ? 1 - Math.exp(-(vehicle(follow) ? 23 : 5) * dt) : 1
-      e.x = mix(e.x, m.x, k)
       const high = follow === 'batwing'
-      e.y = mix(e.y, m.y + (phone() ? 6 : -3) - (high ? m.h * 0.84 : 0), k)
-      e.z = mix(e.z, high ? 15.58 : 16.56, opt.motion ? 1 - Math.exp(-5 * dt) : 1)
+      const vessel = world.id === 'three-islands' && layout.boats.find(b => b.id === follow)
+      const offset = phone() ? 2.96 : -.68
+      e.x = mix(e.x, m.x + (vessel ? Math.sin(vessel.bearing) * offset : 0), k)
+      e.y = mix(e.y, m.y + (vessel ? Math.cos(vessel.bearing) * offset : phone() ? 6 : -3) - (high ? m.h * .84 : 0), k)
+      e.z = mix(e.z, high ? 15.58 : vessel ? (phone() ? 18.23 : 18.7) : 16.56, opt.motion ? 1 - Math.exp(-5 * dt) : 1)
+      if (regional(world.id)) {
+        e.b=mix(e.b,-.24,k)
+        e.pitch=mix(e.pitch,28,k)
+      }
+      if (vessel) {
+        const turn = vessel.bearing - e.b
+        e.b += Math.atan2(Math.sin(turn), Math.cos(turn)) * k
+        e.pitch = mix(e.pitch, vessel.pitch, k)
+      }
       if (vehicle(follow)) {
         e.b = mix(e.b, 0, k)
         e.pitch = mix(e.pitch, 0, k)
       }
     }
   }
+  if (world.id === 'three-islands' && !next && !tour) {
+    e.x = clamp(e.x, islandBounds[0] - 3, islandBounds[2] + 3)
+    e.y = clamp(e.y, islandBounds[1] - 12, islandBounds[3] + 3)
+  }
   e.x = clamp(e.x, -116, 1050)
   e.y = clamp(e.y, -80, 1250)
   e.plan = mix(e.plan, +opt.plan, opt.motion ? Math.min(1, dt * 10) : 1)
   if (Math.abs(e.plan - +opt.plan) < 0.0001) e.plan = +opt.plan
   $('plan').setAttribute('aria-pressed', String(opt.plan))
+  const lot=world.district && addressOf.get(selected)
+  if(lot) {
+    const w=Math.max(4.5,lot.footprint[0]*.51)
+    U.lens.value.set(Math.sin(e.b),Math.cos(e.b),w,Math.min(95,Math.max(22,lot.height*2.3+lot.footprint[1])))
+  } else U.lens.value.set(0,0,0,0)
   e.pose()
   for (const active of next ? [world, next] : [world]) {
     active.map.soften(e.z > 15.1)
@@ -1650,7 +2015,7 @@ function draw(dt: number) {
   U.streetWidth.value = road?.width ?? 0
   if (road) U.selectedStreet.value.set(...road.a, ...road.b)
   ink.streetIndex = streetIndex
-  e.blur = opt.blur && !opt.plan
+  e.blur = opt.blur && !opt.plan && e.streetBlend < .15
   waterfall(dt)
   e.draw()
   patrol.draw(
@@ -1658,6 +2023,7 @@ function draw(dt: number) {
     world,
     t,
     !world.incident &&
+      (!atlasEdition(world.id) || tour === 'patrol') &&
       !photo &&
       !caveOpen &&
       opt.incidents &&
@@ -1674,6 +2040,10 @@ function draw(dt: number) {
   )
   const live = world.incident
   if (live) patrol.onScene(e, live)
+  if (world.sighting && !next) patrol.glimpse(e, world.sighting, regional(world.id))
+  if (city && world.bankCall && !next && !opt.plan && opt.motion && !photo &&
+      incidentStage(world.bankCall, city.elapsed) === 'rescue')
+    patrol.bankRescue(e, bankFront(regional(world.id)), city.elapsed - world.bankCall.startsAt - 30)
   const activePair = live ?? patrolTime(t).scene
   const idle =
     world.id === 'modern' && opt.incidents && !next && !tour && !measure.active && !opt.plan
@@ -1693,8 +2063,8 @@ function draw(dt: number) {
   ink.stage = patrol.bounds
   ink.trace = measure.trace(e)
   $('clock').hidden = tour !== 'rewind'
-  $<HTMLButtonElement>('active').disabled = vIsRebuilt()
-  $('active').title = vIsRebuilt() ? '' : 'Return to Rebuilt Gotham'
+  $('city-guide').hidden=!world.district||!!tour||!!next||photo
+  $('active').title = atlasEdition(world.id)?'Choose edition':'Return to Three Islands'
   $('patrol').hidden = !!tour || wild(world.id) || old(world.id) || !opt.incidents
   bar.hidden = photo || caveOpen || world.id !== 'modern' || !!next || !!tour || !!menu || measure.active
   const filtering =
@@ -1705,12 +2075,43 @@ function draw(dt: number) {
     inkWorld,
     t,
     dt,
-    filtering || caveOpen ? { ...opt, labels: false } : opt,
+    filtering || caveOpen || (regional(world.id)&&follow) || (world.id === 'three-islands' && follow && layout.boats.some(b => b.id === follow))
+      ? { ...opt, labels: false } : opt,
     alpha,
     selected,
     watch,
   )
   e.compact = world.id === 'modern'
+  const callStatus = city && opt.incidents ? scannerStatus(world.bankCall, city.elapsed) : undefined
+  const soundTime = city?.elapsed ?? t
+  const soundStage = world.bankCall ? incidentStage(world.bankCall, soundTime) : undefined
+  const activeSound = soundStage === 'dispatch' || soundStage === 'rescue' || soundStage === 'cleanup'
+  const soundBank = activeSound ? bankFront(regional(world.id)) : undefined
+  const approach = soundBank && world.bankCall ? 1 - ease((soundTime - world.bankCall.startsAt - 15) / 14) : 0
+  audio.update({
+    t: soundTime, x: e.x, y: e.y, z: e.z, bearing: e.b, weather: air,
+    regional: regional(world.id), paused: opt.pause || !atlasEdition(world.id) || !!next, night: U.day.value < .5,
+    moving: world.moving,
+    siren: soundBank ? {x: soundBank.x - approach * 33, y: soundBank.y + approach * 8} : live,
+    flight: world.sighting?.kind === 'flyover' || world.sighting?.kind === 'pursuit'
+      ? { x: regional(world.id) ? 466 : 492, y: regional(world.id) ? 532 : 618 } : undefined,
+    dispatch: !!callStatus,
+  })
+  const scanner = $('gcpd-scanner')
+  scanner.hidden = !scannerEnabled || !atlasEdition(world.id) || !!tour || !!next || !!menu || photo
+  if (!scanner.hidden) {
+    const status = $('scanner-status')
+    const label = callStatus ?? 'No active calls'
+    if (status.textContent !== label) status.textContent = label
+    $<HTMLButtonElement>('scanner-locate').disabled = !callStatus
+    $('scanner-return').hidden = scannerReturn?.id !== world.id
+  }
+  if (world.sighting?.kind === 'signal' && !next) ink.dispatchSignal(world, bankFront(regional(world.id)))
+  if (callStatus && world.bankCall && city && !opt.plan && !next && !photo && U.day.value < .66) {
+    const stage = incidentStage(world.bankCall, city.elapsed)
+    if (stage === 'dispatch' || stage === 'rescue')
+      ink.dispatchSignal(world, bankFront(regional(world.id)))
+  }
   ink.hits.unshift(...idle)
   ink.avoid.push(...idle)
   if (live) {
@@ -1740,7 +2141,8 @@ function draw(dt: number) {
     const dry =
       world.coast.some((poly) => inside([e.x, e.y], poly)) ||
       (world.id === 'city' && e.x >= 696 && e.x <= 762 && e.y >= 298 && e.y <= 390)
-    const region =
+    const land=regional(world.id)?lands.find(k=>inside([e.x,e.y],coasts[k])):undefined
+    const region = regional(world.id)?land?(land==='bristol'&&e.y>492&&e.y<792?'Burnside':districtNames[land]):undefined:
       !wild(world.id) && world.id !== 'asylum' && dry
         ? districtAt(world.id, e.x, e.y, world.coast)
         : undefined
@@ -1807,16 +2209,20 @@ Object.assign(window, {
       street: world.streets.names[streetIndex]?.name,
       hits: ink.hits,
       moving: world.moving,
+      population: world.population,
       plan: e.plan,
       scale: $('distance').textContent,
       measure: measure.points,
       incident: world.incident,
       nightLog: night.log,
+      cityTime: city?.elapsed ?? t,
+      soundscape: { state: audio.state, sources: audio.sources, lounge: audio.loungeReady },
       episode: patrol.action,
       stage: patrol.bounds,
       geometries: e.gl.info.memory.geometries,
-      triangles: e.gl.info.render.triangles,
-      buildings: world.fabric?.parcels.length ?? 0,
+      triangles: e.sceneTriangles,
+      constructionZoom: U.riseZoom.value,
+      buildings: world.district?.buildings ?? (world.id==='three-islands'?layout.buildings.length + layout.waterfront.length + blocks.length:world.fabric?.parcels.length ?? 0),
       blocks: world.fabric?.blocks ?? 0,
       streets: world.streets.strokes.length,
       tiles: world.fabric?.tiles.size ?? 0,

@@ -1,3 +1,5 @@
+import { cityPlaces } from './gotham-sites.ts'
+import { threeIslandsLayout as layout, island, walkDistance } from './three-islands-layout.ts'
 import { type Id, wild, old, isolated, rail, type Point, view } from './data.ts'
 import { sculpt, onCampus, parkRow } from './scale.ts'
 export type Place = {
@@ -20,7 +22,7 @@ export type Place = {
 }
 // Silhouette heights for the screen-specific meshes, including roof ornaments.
 const heights: Partial<Record<Id, Record<string, number>>> = {
-  modern: { arkham: 72, manor: 58, blackgate: 67, airport: 20 },
+  modern: { arkham: 72, manor: 58, blackgate: 67, airport: 20, church: 55, clock: 48 },
   asylum: { arkham: 84, intensive: 65, prison: 45, medical: 45, gate: 36 },
   city: { wonder: 173, museum: 46, court: 49, mill: 66 },
   knight: { wayne: 171, clock: 92, ace: 66, panessa: 45 },
@@ -28,7 +30,125 @@ const heights: Partial<Record<Id, Record<string, number>>> = {
   'dark-knight': { wayne: 140 },
   rises: { wayne: 131, manor: 43 },
 }
-export function places(v: Id) {
+function islandPlaces(): Place[] {
+  const catalogue = places('modern')
+  const result: Place[] = []
+  function add(
+    id: string,
+    name: string,
+    [x, y]: Point,
+    h: number,
+    area: string,
+    note: string,
+    kind: Place['kind'] = 'site',
+  ) {
+    const original = catalogue.find((p) => p.id === id)
+    result.push({
+      sources: [],
+      eraStyle: '',
+      lore: '',
+      aliases: '',
+      source: 'Atlas invention',
+      accuracy: 'invented',
+      model: id,
+      ...original,
+      id,
+      name,
+      x,
+      y,
+      h,
+      area,
+      note,
+      kind,
+      modelNote: note,
+    })
+  }
+  for (const b of layout.buildings) {
+    const region = island(b.island)
+    const original = catalogue.find((p) => p.id === b.id)
+    add(
+      b.id,
+      b.name,
+      b.center,
+      b.height + (b.island === 'arkham' ? layout.bluff.ground : region.elevation),
+      region.name,
+      b.id === 'arkham'
+        ? 'The mansion overlooks the glasshouse, cemetery and ferry stair.'
+        : (original?.note ?? b.name + ' faces the pedestrian paths of ' + region.name + '.'),
+    )
+    if (original && original.name !== b.name) result.at(-1)!.aliases += ' ' + original.name
+  }
+  for (const s of layout.waterfront) add(s.id, s.name, s.center, s.floor + s.height, 'Gotham Harbor', s.note)
+  add(
+    'alley',
+    'Crime Alley',
+    layout.anchors.alley,
+    0.5,
+    'Park Row',
+    'A narrow passage runs between the Monarch and Leslie’s clinic.',
+  )
+  add(
+    'park',
+    'Robinson Park',
+    layout.anchors.park,
+    0.5,
+    'Park Row',
+    'A footbridge crosses the pond on the way to Gotham Central.',
+    'district',
+  )
+  add(
+    'cemetery',
+    'Arkham Cemetery',
+    layout.anchors.cemetery,
+    2.6,
+    'Arkham Bluffs',
+    'Rows of headstones overlook the ferry landing.',
+  )
+  add(
+    'arkham-landing',
+    'Arkham Landing',
+    layout.ferry.landings[1],
+    0.5,
+    'Arkham Bluffs',
+    'The cliff stair climbs from the ferry to the gatehouse.',
+  )
+  add(
+    'copper',
+    'Copper Line',
+    layout.rail.stop,
+    1.6,
+    'Midtown',
+    'Four cars circle Midtown through Gotham Central.',
+    'route',
+  )
+  add(
+    'ferry',
+    'Arkham Ferry',
+    layout.ferry.points[1],
+    0.3,
+    'Gotham Harbor',
+    'Follow the boat between Old Gotham and Arkham Bluffs.',
+    'route',
+  )
+  for (const boat of layout.boats) {
+    add(boat.id, boat.name, boat.points[0], .7, 'Gotham Harbor', 'Follow ' + boat.name + ' on its harbor circuit.', 'route')
+    result.at(-1)!.aliases = 'boat ship water traffic'
+  }
+  const [nearQuay, farQuay] = layout.crossings[0].points
+  add(
+    layout.walk.id,
+    layout.walk.name,
+    [(nearQuay[0] + farQuay[0]) / 2, (nearQuay[1] + farQuay[1]) / 2],
+    0.55,
+    'Park Row',
+    Math.round(walkDistance()) + ' m from the Monarch through Robinson Park to Gotham Central.',
+    'route',
+  )
+  return result
+}
+export function places(v: Id): Place[] {
+  if (v === 'greater-gotham') return cityPlaces(islandPlaces())
+  if(v==='three-islands')return islandPlaces()
   const list: Place[] = [],
     title = view(v)[1]
   function add(
@@ -457,9 +577,11 @@ export function places(v: Id) {
         v === 'beyond' ? 'Wayne-Powers' : 'Wayne Tower',
         620,
         535,
-        146,
+        v === 'modern' ? 163 : 146,
         'Diamond District',
-        v === 'begins'
+        v === 'modern'
+          ? 'Limestone piers rise from the bronze entrance canopy to a stepped copper crown.'
+          : v === 'begins'
           ? 'A clock sits between the limestone ribs. The elevated railway arrives under a steel canopy on the west flank.'
           : v === 'dark-knight'
             ? 'A deep blue curtain wall rises above the riverside. Look south for the twin scalloped parking towers.'
@@ -624,7 +746,9 @@ export function places(v: Id) {
       'Park Row',
       v === '1961'
         ? 'The blade sign lights letter by letter. Private investigator Slam Bradley takes the Wayne family case in this 1961 story.'
-        : 'A striped canopy shelters a single ticket booth. The Wayne family’s last night at the movies shadows this block.',
+        : v === 'modern'
+          ? 'A brass fan crowns the lit marquee above the ticket booth. The Wayne family’s last night at the movies shadows this block.'
+          : 'A striped canopy shelters a single ticket booth. The Wayne family’s last night at the movies shadows this block.',
       v === '1961' ? 'Gotham City: Year One' : 'Comics · Park Row',
       'theater cinema midnight screening',
     )
@@ -663,7 +787,9 @@ export function places(v: Id) {
       605,
       24,
       'Midtown',
-      'A ribbed train shed opens toward the Copper Line. The route is an invented link to Uptown.',
+      v === 'modern'
+        ? 'A brick concourse and elevated passage lead to the Copper Line under a ribbed barrel vault.'
+        : 'A ribbed train shed opens toward the Copper Line. The route is an invented link to Uptown.',
       'Atlas transit',
       'rail terminal train',
     )

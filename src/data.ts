@@ -1,3 +1,5 @@
+import { shores as greaterShores } from './gotham-map.ts'
+import { islandBounds, threeIslandsLayout } from './three-islands-layout.ts'
 import { onCampus } from './scale.ts'
 export type Point = [number, number]
 export type Source = 'invented' | 'approximate' | 'sourced'
@@ -112,6 +114,8 @@ export const views = [
     1,
     '7b7662',
   ],
+  ['three-islands', 'Three Islands Gotham', 'Today', 'A short walk links Park Row and Gotham Central across the harbor.', 0, 2, 0, '549083'],
+  ['greater-gotham', 'Greater Gotham', 'Today', 'Explore the islands from Amusement Mile to Blackgate, with Bristol on the western bank.', 0, 2, 0, '44808a'],
 ] as const
 export type Id = (typeof views)[number][0]
 export const ids = views.map((v) => v[0])
@@ -129,18 +133,21 @@ export const metadata = views.map(([id, title, date, note, group, sky, air], i) 
   group,
   sky,
   air,
-  parent: group ? 'modern' : (ids[i - 1] ?? null),
+  parent: group || id==='three-islands' || id==='greater-gotham' ? 'modern' : (ids[i - 1] ?? null),
   storyDate: (
     { rotterdam: '1609', bridges: 'late 1800s', '1961': '1961', gaslight: '1889' } as Record<string, string>
   )[id],
-  released: [null, null, null, 2022, 1987, 1998, null, 1989, 1992, 1999, 2005, 2008, 2012, 2009, 2011, 2015][
+  released: [null, null, null, 2022, 1987, 1998, null, 1989, 1992, 1999, 2005, 2008, 2012, 2009, 2011, 2015, null, null][
     i
   ],
   relative: id === 'rises' ? 'Eight years after The Dark Knight' : id === 'beyond' ? 'Decades later' : null,
   geography: 'invented' as Source,
 }))
 export const opening = (v: Id, mobile = false): [number, number, number] =>
-  v === 'modern'
+  v === 'greater-gotham' ? [345,515,mobile ? 11.62 : 12.13] :
+  v === 'three-islands'
+    ? [(islandBounds[0] + islandBounds[2]) / 2 - 1, (islandBounds[1] + islandBounds[3]) / 2 - 3.5, mobile ? 14.48 : 16.5]
+    : v === 'modern'
     ? mobile ? [642, 627, 14.26] : [617, 616, 15.15]
     : v === 'asylum'
     ? [501.25, 601, mobile ? 14.15 : 15.2]
@@ -521,6 +528,8 @@ function shipCanal(p: Point[]) {
   return q
 }
 export function outline(id: Id): Point[][] {
+  if (id === 'greater-gotham') return greaterShores
+  if (id === 'three-islands') return threeIslandsLayout.islands.map(({ coast }) => coast)
   if (id === 'asylum') return [campus.map((p) => onCampus(...p))]
   if (id === 'city') return [[], [], wallIsland, []]
   if (id === 'knight') return [[], bleake, miagani, shipCanal(founders), shores[4], aceIsland]
